@@ -1,0 +1,41 @@
+{% extends "layouts/main.twig" %}
+{% block title %}{{ editing ? 'Modifier' : 'Ajouter' }} un appartement — Syndic App{% endblock %}
+{% macro err(errors, key) %}{% if errors[key] is defined %}<div class="invalid-feedback d-block">{{ errors[key] }}</div>{% endif %}{% endmacro %}
+{% block content %}
+{% import _self as f %}
+<h1 class="h3 mb-3">{{ editing ? 'Modifier l\'appartement ' ~ editing.apartment_number : 'Nouvel appartement' }}</h1>
+<form method="post" action="{{ editing ? '/apartments/' ~ editing.id : '/apartments' }}" class="card card-body" style="max-width: 640px;" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label" for="apartment_number">Numéro</label>
+            <input class="form-control" id="apartment_number" name="apartment_number" value="{{ v.apartment_number ?? '' }}" required>
+            {{ f.err(errors, 'apartment_number') }}
+        </div>
+        <div class="col-md-8">
+            <label class="form-label" for="owner_name">Nom du propriétaire</label>
+            <input class="form-control" id="owner_name" name="owner_name" value="{{ v.owner_name ?? '' }}" required>
+            {{ f.err(errors, 'owner_name') }}
+        </div>
+        <div class="col-12">
+            <label class="form-label" for="resident_name">Nom du résident <span class="text-muted">(si différent du propriétaire)</span></label>
+            <input class="form-control" id="resident_name" name="resident_name" value="{{ v.resident_name ?? '' }}">
+            {{ f.err(errors, 'resident_name') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="phone">Téléphone</label>
+            <input class="form-control" id="phone" name="phone" value="{{ v.phone ?? '' }}">
+            {{ f.err(errors, 'phone') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="email">Email</label>
+            <input type="email" class="form-control" id="email" name="email" value="{{ v.email ?? '' }}">
+            {{ f.err(errors, 'email') }}
+        </div>
+    </div>
+    <div class="mt-4">
+        <button class="btn btn-primary">Enregistrer</button>
+        <a href="{{ editing ? '/apartments/' ~ editing.id : '/apartments' }}" class="btn btn-link">Annuler</a>
+    </div>
+</form>
+{% endblock %}

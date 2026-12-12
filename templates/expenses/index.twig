@@ -1,0 +1,97 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Dépenses — Syndic App{% endblock %}
+{% block content %}
+{% set isAdmin = auth_user().role == 'admin' %}
+{% set statusLabel = {'pending': 'En attente', 'paid': 'Payée', 'cancelled': 'Annulée'} %}
+{% set statusClass = {'pending': 'warning', 'paid': 'success', 'cancelled': 'danger'} %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Dépenses</h1>
+    {% if isAdmin %}
+    <div>
+        <a href="/recurring-expenses" class="btn btn-outline-secondary">Dépenses récurrentes</a>
+        <a href="/expenses/new" class="btn btn-primary">Ajouter une dépense</a>
+    </div>
+    {% endif %}
+</div>
+
+<form method="get" action="/expenses" class="row g-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label mb-0" for="category_id">Catégorie</label>
+        <select class="form-select" id="category_id" name="category_id">
+            <option value="">Toutes</option>
+            {% for c in categories %}<option value="{{ c.id }}" {{ f.category_id == c.id ? 'selected' }}>{{ c.name }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="type">Type</label>
+        <select class="form-select" id="type" name="type">
+            <option value="">Tous</option>
+            <option value="fixed" {{ f.type == 'fixed' ? 'selected' }}>Fixes</option>
+            <option value="variable" {{ f.type == 'variable' ? 'selected' }}>Variables</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="month">Mois</label>
+        <select class="form-select" id="month" name="month">
+            <option value="">Tous</option>
+            {% for m in 1..12 %}<option value="{{ m }}" {{ f.month == m ? 'selected' }}>{{ month_name(m) }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="year">Année</label>
+        <input type="number" class="form-control" id="year" name="year" value="{{ f.year }}" min="2000" max="2100" style="width: 7rem;">
+    </div>
+    {% if isAdmin %}
+    <div class="col-auto">
+        <label class="form-label mb-0" for="status">Statut</label>
+        <select class="form-select" id="status" name="status">
+            <option value="">Tous</option>
+            {% for k, l in statusLabel %}<option value="{{ k }}" {{ f.status == k ? 'selected' }}>{{ l }}</option>{% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    <div class="col-auto"><button class="btn btn-outline-secondary">Filtrer</button> <a href="/expenses" class="btn btn-link">Réinitialiser</a></div>
+</form>
+
+<div class="table-responsive">
+<table class="table table-striped align-middle bg-white">
+    <thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Type</th><th class="text-end">Montant</th>{% if isAdmin %}<th>Statut</th>{% endif %}<th></th></tr></thead>
+    <tbody>
+    {% for x in expenses %}
+        <tr>
+            <td>{{ x.expense_date|date('d/m/Y') }}</td>
+            <td><a href="/expenses/{{ x.id }}">{{ x.label }}</a>{% if x.recurring_expense_id %} <span class="badge text-bg-light border">récurrente</span>{% endif %}</td>
+            <td>{{ x.category_name }}</td>
+            <td>{{ x.category_type == 'fixed' ? 'Fixe' : 'Variable' }}</td>
+            <td class="text-end">{{ x.amount|number_format(2, ',', ' ') }} DH</td>
+            {% if isAdmin %}<td><span class="badge text-bg-{{ statusClass[x.status] }}">{{ statusLabel[x.status] }}</span></td>{% endif %}
+            <td class="text-end">{% if x.receipt_path %}<a class="btn btn-sm btn-outline-secondary" href="/expenses/{{ x.id }}/receipt" target="_blank">Justificatif</a>{% endif %}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="7" class="text-center text-muted">Aucune dépense.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+
+{% if totals %}
+<h2 class="h5 mt-4">Totaux mensuels</h2>
+<div class="table-responsive">
+<table class="table table-sm bg-white" style="max-width: 760px;">
+    <thead><tr><th>Mois</th><th class="text-end">Fixes (payées)</th><th class="text-end">Variables (payées)</th><th class="text-end">Total payé</th>{% if isAdmin %}<th class="text-end">En attente</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for t in totals %}
+        <tr>
+            <td>{{ month_name(t.ym|slice(5, 2)|number_format) }} {{ t.ym|slice(0, 4) }}</td>
+            <td class="text-end">{{ t.fixed_total|number_format(2, ',', ' ') }}</td>
+            <td class="text-end">{{ t.variable_total|number_format(2, ',', ' ') }}</td>
+            <td class="text-end"><strong>{{ t.paid_total|number_format(2, ',', ' ') }} DH</strong></td>
+            {% if isAdmin %}<td class="text-end text-muted">{{ t.pending_total|number_format(2, ',', ' ') }}</td>{% endif %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<p class="small text-muted">Seules les dépenses payées sont comptées dans le total payé et diminuent la caisse.</p>
+{% endif %}
+{% endblock %}

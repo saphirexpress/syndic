@@ -1,0 +1,63 @@
+{% extends "layouts/main.twig" %}
+{% block title %}{{ editing ? 'Modifier' : 'Ajouter' }} une dépense — Syndic App{% endblock %}
+{% macro err(errors, key) %}{% if errors[key] is defined %}<div class="invalid-feedback d-block">{{ errors[key] }}</div>{% endif %}{% endmacro %}
+{% block content %}
+{% import _self as f %}
+<h1 class="h3 mb-3">{{ editing ? 'Modifier la dépense' : 'Nouvelle dépense' }}</h1>
+<form method="post" action="{{ editing ? '/expenses/' ~ editing.id : '/expenses' }}" enctype="multipart/form-data"
+      class="card card-body" style="max-width: 720px;" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label" for="category_id">Catégorie</label>
+            <select class="form-select" id="category_id" name="category_id" required>
+                <option value="">— Choisir —</option>
+                {% for c in categories %}<option value="{{ c.id }}" {{ v.category_id == c.id ? 'selected' }}>{{ c.name }} ({{ c.type == 'fixed' ? 'fixe' : 'variable' }})</option>{% endfor %}
+            </select>
+            {{ f.err(errors, 'category_id') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="label">Libellé</label>
+            <input class="form-control" id="label" name="label" value="{{ v.label ?? '' }}" required maxlength="190">
+            {{ f.err(errors, 'label') }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="amount">Montant (DH)</label>
+            <input class="form-control" id="amount" name="amount" inputmode="decimal" value="{{ v.amount ?? '' }}" required>
+            {{ f.err(errors, 'amount') }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="expense_date">Date</label>
+            <input type="date" class="form-control" id="expense_date" name="expense_date" value="{{ v.expense_date ?? '' }}" max="{{ 'now'|date('Y-m-d') }}" required>
+            {{ f.err(errors, 'expense_date') }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="purchased_by">Effectué / acheté par</label>
+            <input class="form-control" id="purchased_by" name="purchased_by" value="{{ v.purchased_by ?? '' }}" maxlength="150">
+            {{ f.err(errors, 'purchased_by') }}
+        </div>
+        <div class="col-12">
+            <label class="form-label" for="description">Description</label>
+            <textarea class="form-control" id="description" name="description" rows="2" maxlength="2000">{{ v.description ?? '' }}</textarea>
+            {{ f.err(errors, 'description') }}
+        </div>
+        <div class="col-12">
+            <label class="form-label" for="receipt">Justificatif <span class="text-muted">(PDF, JPG ou PNG — 5 Mo max, facultatif)</span></label>
+            <input type="file" class="form-control" id="receipt" name="receipt" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+            {% if editing and editing.receipt_path %}<div class="form-text">Un justificatif existe déjà ; en envoyer un nouveau le remplace.</div>{% endif %}
+            {{ f.err(errors, 'receipt') }}
+        </div>
+        {% if not editing %}
+        <div class="col-12 form-check ms-2">
+            <input class="form-check-input" type="checkbox" id="pay_now" name="pay_now" value="1" {{ v.pay_now ?? 0 ? 'checked' }}>
+            <label class="form-check-label" for="pay_now">Déjà payée — enregistrer la sortie de caisse maintenant</label>
+            <div class="form-text">Décoché : la dépense reste « en attente » et ne diminue pas la caisse tant qu'elle n'est pas payée.</div>
+        </div>
+        {% endif %}
+    </div>
+    <div class="mt-4">
+        <button class="btn btn-primary">Enregistrer</button>
+        <a href="{{ editing ? '/expenses/' ~ editing.id : '/expenses' }}" class="btn btn-link">Annuler</a>
+    </div>
+</form>
+{% endblock %}

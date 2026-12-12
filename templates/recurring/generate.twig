@@ -1,0 +1,43 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Générer les dépenses récurrentes — Syndic App{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Générer les dépenses récurrentes</h1>
+<form method="get" action="/recurring-expenses/generate" class="row g-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label mb-0" for="month">Mois</label>
+        <select class="form-select" id="month" name="month">
+            {% for m in 1..12 %}<option value="{{ m }}" {{ m == month ? 'selected' }}>{{ month_name(m) }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="year">Année</label>
+        <input type="number" class="form-control" id="year" name="year" value="{{ year }}" min="2000" max="2100" style="width: 7rem;">
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Afficher</button></div>
+</form>
+
+{% if due %}
+<form method="post" action="/recurring-expenses/generate" class="card card-body" style="max-width: 720px;">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <h2 class="h6">Dépenses dues pour {{ month_name(month) }} {{ year }} — à valider</h2>
+    <table class="table table-sm align-middle">
+        <thead><tr><th></th><th>Libellé</th><th>Catégorie</th><th class="text-end">Montant</th></tr></thead>
+        <tbody>
+        {% for t in due %}
+            <tr>
+                <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ t.id }}" id="r{{ t.id }}" {{ t.already ? 'disabled' : 'checked' }}></td>
+                <td><label for="r{{ t.id }}">{{ t.label }}</label>{% if t.already %} <span class="badge text-bg-secondary">déjà générée</span>{% endif %}</td>
+                <td>{{ t.category_name }}</td>
+                <td class="text-end">{{ t.amount|number_format(2, ',', ' ') }} DH</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="small text-muted">Les dépenses sont créées « en attente » : elles ne diminuent la caisse qu'une fois marquées payées.</p>
+    <div><button class="btn btn-primary">Valider et générer</button></div>
+</form>
+{% else %}
+<div class="alert alert-info">Aucune dépense récurrente due pour {{ month_name(month) }} {{ year }}.</div>
+{% endif %}
+{% endblock %}

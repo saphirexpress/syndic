@@ -1,0 +1,19 @@
+{% extends "layouts/main.twig" %}
+{% block title %}{{ r.title }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+    <div>
+        <h1 class="h4 mb-1">{{ r.title }}</h1>
+        <div class="text-muted">{{ r.building }} — {{ r.subtitle }}</div>
+    </div>
+    <div class="btn-group no-print" role="group" aria-label="Exporter">
+        <a class="btn btn-outline-secondary btn-sm" href="{{ path }}?{{ query }}&amp;format=pdf">PDF</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ path }}?{{ query }}&amp;format=xlsx">Excel</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ path }}?{{ query }}&amp;format=csv">CSV</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-print>Imprimer</button>
+    </div>
+</div>
+<p class="no-print"><a href="/reports">&larr; Tous les rapports</a></p>
+{% include 'reports/_blocks.twig' %}
+<p class="small text-muted mt-3">Généré le {{ r.generated_at }}. Montants en dirhams (DH).</p>
+{% endblock %}

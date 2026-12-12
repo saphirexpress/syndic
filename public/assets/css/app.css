@@ -1,0 +1,4 @@
+/* Styles propres à l'application (Bootstrap est servi localement dans assets/vendor). */
+table.rep .r { text-align: right; white-space: nowrap; }
+table.rep tr.tot th { background: #f1f3f5; }
+@media print { nav, .no-print { display: none !important; } }

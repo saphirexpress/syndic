@@ -1,0 +1,93 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Caisse — Syndic App{% endblock %}
+{% block content %}
+{% set isAdmin = auth_user().role == 'admin' %}
+{% set srcLabel = {'payment': 'Paiement', 'expense': 'Dépense', 'opening_balance': 'Solde initial', 'reversal': 'Annulation'} %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Caisse</h1>
+    {% if isAdmin %}
+    <div>
+        <a href="/cash/opening" class="btn btn-outline-secondary btn-sm">Solde initial</a>
+        <a href="/cash/reconciliation" class="btn btn-outline-secondary btn-sm">Rapprochement</a>
+        <a href="/cash/export?{{ query }}" class="btn btn-outline-primary btn-sm">Exporter (CSV)</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3 text-center mb-2">
+    <div class="col-6 col-lg-3"><div class="card card-body"><div class="small text-muted">Solde actuel</div><strong class="fs-4 {{ summary.balance < 0 ? 'text-danger' : 'text-success' }}">{{ summary.balance|number_format(2, ',', ' ') }} DH</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="card card-body"><div class="small text-muted">Solde initial</div><strong>{{ summary.opening|number_format(2, ',', ' ') }} DH</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="card card-body"><div class="small text-muted">Total des entrées</div><strong>{{ summary.income|number_format(2, ',', ' ') }} DH</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="card card-body"><div class="small text-muted">Total des sorties</div><strong>{{ summary.expense|number_format(2, ',', ' ') }} DH</strong></div></div>
+</div>
+<p class="small text-muted">Solde actuel = solde initial + entrées − sorties, calculé à partir du journal ci-dessous.</p>
+
+<form method="get" action="/cash" class="row g-2 align-items-end mb-3">
+    <div class="col-auto"><label class="form-label mb-0" for="from">Du</label><input type="date" class="form-control" id="from" name="from" value="{{ f.from }}"></div>
+    <div class="col-auto"><label class="form-label mb-0" for="to">Au</label><input type="date" class="form-control" id="to" name="to" value="{{ f.to }}"></div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="type">Type</label>
+        <select class="form-select" id="type" name="type">
+            <option value="">Tous</option>
+            <option value="income" {{ f.type == 'income' ? 'selected' }}>Entrées</option>
+            <option value="expense" {{ f.type == 'expense' ? 'selected' }}>Sorties</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="source">Source</label>
+        <select class="form-select" id="source" name="source">
+            <option value="">Toutes</option>
+            {% for k, l in srcLabel %}<option value="{{ k }}" {{ f.source == k ? 'selected' }}>{{ l }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Filtrer</button> <a href="/cash" class="btn btn-link">Réinitialiser</a></div>
+</form>
+
+<div class="table-responsive">
+<table class="table table-striped table-sm align-middle bg-white">
+    <thead><tr><th>Date</th><th>N°</th><th>Libellé</th><th>Source</th><th class="text-end">Entrée</th><th class="text-end">Sortie</th><th class="text-end">Solde cumulé</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+        <tr>
+            <td>{{ r.transaction_date|date('d/m/Y') }}</td>
+            <td>{% if isAdmin %}<a href="/cash/{{ r.id }}">{{ r.id }}</a>{% else %}{{ r.id }}{% endif %}</td>
+            <td>{{ r.label }}</td>
+            <td><span class="badge text-bg-{{ r.source_type == 'reversal' ? 'warning' : 'light border' }}">{{ srcLabel[r.source_type] }}</span></td>
+            <td class="text-end text-success">{{ r.transaction_type == 'income' ? r.amount|number_format(2, ',', ' ') : '' }}</td>
+            <td class="text-end text-danger">{{ r.transaction_type == 'expense' ? r.amount|number_format(2, ',', ' ') : '' }}</td>
+            <td class="text-end">{{ r.running|number_format(2, ',', ' ') }}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="7" class="text-center text-muted">Aucune écriture.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav aria-label="Pagination"><ul class="pagination pagination-sm">
+    {% for p in 1..pages %}<li class="page-item {{ p == page ? 'active' }}"><a class="page-link" href="/cash?{{ query }}&page={{ p }}">{{ p }}</a></li>{% endfor %}
+</ul></nav>
+{% endif %}
+<p class="small text-muted">{{ total }} écriture(s). Les écritures validées sont immuables : une correction passe par une annulation tracée.</p>
+
+<h2 class="h5 mt-4">Récapitulatif mensuel (report du solde)</h2>
+<div class="table-responsive">
+<table class="table table-sm bg-white" style="max-width: 900px;">
+    <thead><tr><th>Mois</th><th class="text-end">Solde d'ouverture</th><th class="text-end">Solde initial / correction</th><th class="text-end">Entrées</th><th class="text-end">Sorties</th><th class="text-end">Solde de clôture</th></tr></thead>
+    <tbody>
+    {% for m in monthly %}
+        <tr>
+            <td>{{ month_name(m.ym|slice(5, 2)|number_format) }} {{ m.ym|slice(0, 4) }}</td>
+            <td class="text-end">{{ (m.opening / 100)|number_format(2, ',', ' ') }}</td>
+            <td class="text-end">{{ (m.opening_adj / 100)|number_format(2, ',', ' ') }}</td>
+            <td class="text-end">{{ (m.income / 100)|number_format(2, ',', ' ') }}</td>
+            <td class="text-end">{{ (m.expense / 100)|number_format(2, ',', ' ') }}</td>
+            <td class="text-end"><strong>{{ (m.closing / 100)|number_format(2, ',', ' ') }}</strong></td>
+        </tr>
+    {% else %}
+        <tr><td colspan="6" class="text-center text-muted">Aucune écriture.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

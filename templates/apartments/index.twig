@@ -1,0 +1,36 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Appartements — Syndic App{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Appartements</h1>
+    <a href="/apartments/new" class="btn btn-primary">Ajouter un appartement</a>
+</div>
+<div class="table-responsive">
+<table class="table table-striped align-middle bg-white">
+    <thead><tr><th>N°</th><th>Propriétaire</th><th>Résident</th><th>Téléphone</th><th class="text-end">Reste dû</th><th>Statut</th><th></th></tr></thead>
+    <tbody>
+    {% for a in apartments %}
+        {% set remaining = max(0, a.total_due - a.total_paid) %}
+        <tr>
+            <td><a href="/apartments/{{ a.id }}">{{ a.apartment_number }}</a></td>
+            <td>{{ a.owner_name }}</td>
+            <td>{{ a.resident_name ?? '—' }}</td>
+            <td>{{ a.phone ?? '—' }}</td>
+            <td class="text-end">{{ remaining|number_format(2, ',', ' ') }} DH</td>
+            <td>{% if a.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Désactivé</span>{% endif %}</td>
+            <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-secondary" href="/apartments/{{ a.id }}">Détails</a>
+                <a class="btn btn-sm btn-outline-primary" href="/apartments/{{ a.id }}/edit">Modifier</a>
+                <form method="post" action="/apartments/{{ a.id }}/toggle" class="d-inline">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-{{ a.is_active ? 'danger' : 'success' }}">{{ a.is_active ? 'Désactiver' : 'Activer' }}</button>
+                </form>
+            </td>
+        </tr>
+    {% else %}
+        <tr><td colspan="7" class="text-center text-muted">Aucun appartement.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

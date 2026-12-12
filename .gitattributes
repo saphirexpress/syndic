@@ -1,0 +1,5 @@
+# Fins de ligne LF dans le dépôt (le serveur de production est sous Linux)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.gz binary

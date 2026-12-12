@@ -1,0 +1,38 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Dépenses récurrentes — Syndic App{% endblock %}
+{% block content %}
+{% set freq = {'monthly': 'Mensuelle', 'quarterly': 'Trimestrielle', 'yearly': 'Annuelle'} %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Dépenses récurrentes</h1>
+    <div>
+        <a href="/expenses" class="btn btn-outline-secondary">Dépenses</a>
+        <a href="/recurring-expenses/generate" class="btn btn-outline-primary">Générer un mois</a>
+        <a href="/recurring-expenses/new" class="btn btn-primary">Ajouter un modèle</a>
+    </div>
+</div>
+<div class="table-responsive">
+<table class="table table-striped align-middle bg-white">
+    <thead><tr><th>Libellé</th><th>Catégorie</th><th class="text-end">Montant</th><th>Fréquence</th><th>Début</th><th>Fin</th><th>Statut</th><th></th></tr></thead>
+    <tbody>
+    {% for r in items %}
+        <tr>
+            <td>{{ r.label }}</td><td>{{ r.category_name }}</td>
+            <td class="text-end">{{ r.amount|number_format(2, ',', ' ') }} DH</td>
+            <td>{{ freq[r.frequency] }}</td>
+            <td>{{ r.start_date|date('d/m/Y') }}</td><td>{{ r.end_date ? r.end_date|date('d/m/Y') : '—' }}</td>
+            <td>{% if r.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>
+            <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-primary" href="/recurring-expenses/{{ r.id }}/edit">Modifier</a>
+                <form method="post" action="/recurring-expenses/{{ r.id }}/toggle" class="d-inline">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-{{ r.is_active ? 'danger' : 'success' }}">{{ r.is_active ? 'Désactiver' : 'Activer' }}</button>
+                </form>
+            </td>
+        </tr>
+    {% else %}
+        <tr><td colspan="8" class="text-center text-muted">Aucun modèle. Ajoutez par exemple « Femme de ménage » et « Électricité ».</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

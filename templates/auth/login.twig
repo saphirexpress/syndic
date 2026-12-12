@@ -1,0 +1,18 @@
+{% extends "layouts/auth.twig" %}
+{% block title %}Connexion — Syndic App{% endblock %}
+{% block content %}
+<h2 class="h5 mb-3">Connexion</h2>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/login" autocomplete="on">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="mb-3">
+        <label for="email" class="form-label">Adresse email</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{ email }}" required autofocus>
+    </div>
+    <div class="mb-3">
+        <label for="password" class="form-label">Mot de passe</label>
+        <input type="password" class="form-control" id="password" name="password" required>
+    </div>
+    <button class="btn btn-primary w-100">Se connecter</button>
+</form>
+{% endblock %}

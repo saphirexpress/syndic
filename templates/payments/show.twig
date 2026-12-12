@@ -1,0 +1,46 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Paiement {{ p.payment_reference }} — Syndic App{% endblock %}
+{% block content %}
+{% set isAdmin = auth_user().role == 'admin' %}
+{% set methods = {'cash': 'Espèces', 'bank_transfer': 'Virement bancaire', 'other': 'Autre'} %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Paiement {{ p.payment_reference }}
+        {% if p.status == 'valid' %}<span class="badge text-bg-success">Valide</span>{% else %}<span class="badge text-bg-danger">Annulé</span>{% endif %}
+    </h1>
+    <a class="btn btn-outline-primary" href="/payments/{{ p.id }}/receipt" target="_blank">Télécharger le reçu (PDF)</a>
+</div>
+<dl class="row card card-body" style="max-width: 640px;">
+    <dt class="col-sm-4">Appartement</dt><dd class="col-sm-8"><a href="/apartments/{{ p.apartment_id }}">{{ p.apartment_number }}</a> — {{ p.owner_name }}</dd>
+    <dt class="col-sm-4">Date</dt><dd class="col-sm-8">{{ p.payment_date|date('d/m/Y') }}</dd>
+    <dt class="col-sm-4">Montant</dt><dd class="col-sm-8"><strong>{{ p.amount|number_format(2, ',', ' ') }} DH</strong></dd>
+    <dt class="col-sm-4">Mode</dt><dd class="col-sm-8">{{ methods[p.payment_method] }}</dd>
+    <dt class="col-sm-4">Commentaire</dt><dd class="col-sm-8">{{ p.notes ?? '—' }}</dd>
+    {% if isAdmin %}<dt class="col-sm-4">Saisi par</dt><dd class="col-sm-8">{{ p.creator_first }} {{ p.creator_last }}</dd>{% endif %}
+    {% if p.status == 'cancelled' %}
+    <dt class="col-sm-4 text-danger">Annulation</dt><dd class="col-sm-8">{{ p.cancelled_at|date('d/m/Y H:i') }} — {{ p.cancel_reason }}</dd>
+    {% endif %}
+</dl>
+
+<h2 class="h5">Période(s) concernée(s)</h2>
+<table class="table table-sm bg-white" style="max-width: 640px;">
+    <thead><tr><th>Période</th><th class="text-end">Montant affecté</th></tr></thead>
+    <tbody>
+    {% for a in allocs %}
+        <tr><td>{{ month_name(a.period_month) }} {{ a.period_year }}</td><td class="text-end">{{ a.allocated_amount|number_format(2, ',', ' ') }} DH</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+{% if isAdmin and p.status == 'valid' %}
+<form method="post" action="/payments/{{ p.id }}/cancel" class="card card-body border-danger" style="max-width: 640px;"
+      data-confirm="Annuler ce paiement ? Cette action est tracée et ne peut pas être défaite.">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2 class="h6 text-danger">Annuler ce paiement</h2>
+    <p class="small text-muted">Le paiement reste dans l'historique ; les cotisations redeviennent dues et une écriture inverse est ajoutée à la caisse.</p>
+    <div class="input-group">
+        <input class="form-control" name="reason" placeholder="Motif (obligatoire)" maxlength="255" required>
+        <button class="btn btn-outline-danger">Annuler le paiement</button>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

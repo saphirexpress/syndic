@@ -1,0 +1,58 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Paiements — Syndic App{% endblock %}
+{% block content %}
+{% set methods = {'cash': 'Espèces', 'bank_transfer': 'Virement', 'other': 'Autre'} %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Paiements</h1>
+    <a href="/payments/new" class="btn btn-primary">Enregistrer un paiement</a>
+</div>
+<form method="get" action="/payments" class="row g-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label mb-0" for="apartment_id">Appartement</label>
+        <select class="form-select" id="apartment_id" name="apartment_id">
+            <option value="">Tous</option>
+            {% for a in apartments %}<option value="{{ a.id }}" {{ f.apartment_id == a.id ? 'selected' }}>{{ a.apartment_number }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="month">Mois</label>
+        <select class="form-select" id="month" name="month">
+            <option value="">Tous</option>
+            {% for m in 1..12 %}<option value="{{ m }}" {{ f.month == m ? 'selected' }}>{{ month_name(m) }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="year">Année</label>
+        <input type="number" class="form-control" id="year" name="year" value="{{ f.year }}" min="2000" max="2100" style="width: 7rem;">
+    </div>
+    <div class="col-auto">
+        <label class="form-label mb-0" for="status">Statut</label>
+        <select class="form-select" id="status" name="status">
+            <option value="">Tous</option>
+            <option value="valid" {{ f.status == 'valid' ? 'selected' }}>Valides</option>
+            <option value="cancelled" {{ f.status == 'cancelled' ? 'selected' }}>Annulés</option>
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Filtrer</button> <a href="/payments" class="btn btn-link">Réinitialiser</a></div>
+</form>
+<div class="table-responsive">
+<table class="table table-striped align-middle bg-white">
+    <thead><tr><th>Date</th><th>Référence</th><th>Appartement</th><th>Mode</th><th class="text-end">Montant</th><th>Statut</th><th></th></tr></thead>
+    <tbody>
+    {% for p in payments %}
+        <tr>
+            <td>{{ p.payment_date|date('d/m/Y') }}</td>
+            <td><a href="/payments/{{ p.id }}">{{ p.payment_reference }}</a></td>
+            <td><a href="/apartments/{{ p.apartment_id }}">{{ p.apartment_number }}</a></td>
+            <td>{{ methods[p.payment_method] }}</td>
+            <td class="text-end">{{ p.amount|number_format(2, ',', ' ') }} DH</td>
+            <td>{% if p.status == 'valid' %}<span class="badge text-bg-success">Valide</span>{% else %}<span class="badge text-bg-danger">Annulé</span>{% endif %}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/payments/{{ p.id }}/receipt" target="_blank">Reçu PDF</a></td>
+        </tr>
+    {% else %}
+        <tr><td colspan="7" class="text-center text-muted">Aucun paiement.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

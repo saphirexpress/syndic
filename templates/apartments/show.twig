@@ -1,0 +1,90 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Appartement {{ apartment.apartment_number }} — Syndic App{% endblock %}
+{% block content %}
+{% set isAdmin = auth_user().role == 'admin' %}
+{% set months = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'] %}
+{% set methods = {'cash': 'Espèces', 'bank_transfer': 'Virement', 'other': 'Autre'} %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Appartement {{ apartment.apartment_number }}
+        {% if apartment.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Désactivé</span>{% endif %}
+        {% if summary.up_to_date %}<span class="badge text-bg-success">À jour</span>
+        {% else %}<span class="badge text-bg-danger">{{ summary.overdue_count }} cotisation(s) en retard</span>{% endif %}
+    </h1>
+    {% if isAdmin %}
+    <div>
+        <a href="/apartments" class="btn btn-outline-secondary btn-sm">Liste</a>
+        <a href="/apartments/{{ apartment.id }}/edit" class="btn btn-outline-primary btn-sm">Modifier</a>
+        <form method="post" action="/apartments/{{ apartment.id }}/toggle" class="d-inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-{{ apartment.is_active ? 'danger' : 'success' }}">{{ apartment.is_active ? 'Désactiver' : 'Activer' }}</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <dl class="row card card-body mb-0">
+            <dt class="col-sm-4">Propriétaire</dt><dd class="col-sm-8">{{ apartment.owner_name }}</dd>
+            <dt class="col-sm-4">Résident</dt><dd class="col-sm-8">{{ apartment.resident_name ?? '—' }}</dd>
+            <dt class="col-sm-4">Téléphone</dt><dd class="col-sm-8">{{ apartment.phone ?? '—' }}</dd>
+            <dt class="col-sm-4">Email</dt><dd class="col-sm-8">{{ apartment.email ?? '—' }}</dd>
+            {% if isAdmin %}
+            <dt class="col-sm-4">Comptes</dt>
+            <dd class="col-sm-8">
+                {% for u in users %}{{ u.first_name }} {{ u.last_name }}{% if not u.is_active %} <span class="text-muted">(désactivé)</span>{% endif %}{{ not loop.last ? ', ' }}{% else %}—{% endfor %}
+            </dd>
+            {% endif %}
+        </dl>
+        {% if isAdmin and has_ops %}<p class="small text-muted mt-2">Cet appartement a des opérations financières : il ne peut pas être supprimé, seulement désactivé.</p>{% endif %}
+    </div>
+    <div class="col-lg-7">
+        <div class="row g-3 text-center">
+            <div class="col-4"><div class="card card-body"><div class="small text-muted">Dû</div><strong>{{ summary.due|number_format(2, ',', ' ') }} DH</strong></div></div>
+            <div class="col-4"><div class="card card-body"><div class="small text-muted">Payé</div><strong>{{ summary.paid|number_format(2, ',', ' ') }} DH</strong></div></div>
+            <div class="col-4"><div class="card card-body"><div class="small text-muted">Reste</div><strong class="{{ summary.remaining > 0 ? 'text-danger' : 'text-success' }}">{{ summary.remaining|number_format(2, ',', ' ') }} DH</strong></div></div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5 mt-4">Cotisations</h2>
+<div class="table-responsive">
+<table class="table table-sm bg-white align-middle">
+    <thead><tr><th>Période</th><th class="text-end">Montant</th><th class="text-end">Payé</th><th class="text-end">Reste</th><th>Statut</th></tr></thead>
+    <tbody>
+    {% for c in contributions %}
+        <tr>
+            <td>{{ months[c.period_month] }} {{ c.period_year }}</td>
+            <td class="text-end">{{ c.amount|number_format(2, ',', ' ') }}</td>
+            <td class="text-end">{{ c.paid|number_format(2, ',', ' ') }}</td>
+            <td class="text-end">{{ max(0, c.amount - c.paid)|number_format(2, ',', ' ') }}</td>
+            <td>{% if c.status == 'paid' %}<span class="badge text-bg-success">Payée</span>{% elseif c.status == 'partial' %}<span class="badge text-bg-warning">Partielle</span>{% else %}<span class="badge text-bg-secondary">En attente</span>{% endif %}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="5" class="text-center text-muted">Aucune cotisation.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<h2 class="h5 mt-4">Paiements</h2>
+<div class="table-responsive">
+<table class="table table-sm bg-white align-middle">
+    <thead><tr><th>Date</th><th>Référence</th><th>Mode</th><th class="text-end">Montant</th><th>Statut</th></tr></thead>
+    <tbody>
+    {% for p in payments %}
+        <tr>
+            <td>{{ p.payment_date|date('d/m/Y') }}</td>
+            <td><a href="/payments/{{ p.id }}">{{ p.payment_reference }}</a></td>
+            <td>{{ methods[p.payment_method] }}</td>
+            <td class="text-end">{{ p.amount|number_format(2, ',', ' ') }}</td>
+            <td>{% if p.status == 'valid' %}<span class="badge text-bg-success">Valide</span>{% else %}<span class="badge text-bg-danger">Annulé</span>{% endif %}
+                <a class="ms-2 small" href="/payments/{{ p.id }}/receipt" target="_blank">Reçu</a></td>
+        </tr>
+    {% else %}
+        <tr><td colspan="5" class="text-center text-muted">Aucun paiement.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

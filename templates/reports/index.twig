@@ -1,0 +1,67 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Rapports — Syndic App{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Rapports</h1>
+<p class="text-muted">Consultables à l'écran, exportables en PDF, Excel et CSV. Tous les chiffres proviennent de la base de données.</p>
+<div class="row g-3">
+{% if is_admin %}
+    <div class="col-md-6 col-lg-4">
+        <form class="card h-100" method="get" action="/reports/monthly">
+            <div class="card-body">
+                <h2 class="h6">Rapport mensuel</h2>
+                <p class="small text-muted">Recettes, dépenses, solde de clôture et cotisations du mois.</p>
+                <div class="row g-2">
+                    <div class="col-7"><label class="form-label small" for="m-month">Mois</label>
+                        <select class="form-select form-select-sm" id="m-month" name="month">
+                            {% for m in 1..12 %}<option value="{{ m }}" {{ m == month ? 'selected' }}>{{ month_name(m) }}</option>{% endfor %}
+                        </select></div>
+                    <div class="col-5"><label class="form-label small" for="m-year">Année</label>
+                        <select class="form-select form-select-sm" id="m-year" name="year">
+                            {% for y in years %}<option value="{{ y }}" {{ y == year ? 'selected' }}>{{ y }}</option>{% endfor %}
+                        </select></div>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent"><button class="btn btn-primary btn-sm">Afficher</button></div>
+        </form>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <form class="card h-100" method="get" action="/reports/annual">
+            <div class="card-body">
+                <h2 class="h6">Rapport annuel</h2>
+                <p class="small text-muted">Évolution mensuelle de la caisse, dépenses par catégorie, cotisations par appartement.</p>
+                <label class="form-label small" for="a-year">Année</label>
+                <select class="form-select form-select-sm" id="a-year" name="year">
+                    {% for y in years %}<option value="{{ y }}" {{ y == year ? 'selected' }}>{{ y }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="card-footer bg-transparent"><button class="btn btn-primary btn-sm">Afficher</button></div>
+        </form>
+    </div>
+{% endif %}
+{% if is_admin or own_apartment %}
+    <div class="col-md-6 col-lg-4">
+        <form class="card h-100" method="get" action="/reports/apartment">
+            <div class="card-body">
+                <h2 class="h6">{{ is_admin ? 'Relevé par appartement' : 'Relevé de mon appartement' }}</h2>
+                <p class="small text-muted">Arriérés, cotisations et paiements de l'année.</p>
+                <div class="row g-2">
+                    {% if is_admin %}
+                    <div class="col-7"><label class="form-label small" for="r-apt">Appartement</label>
+                        <select class="form-select form-select-sm" id="r-apt" name="apartment_id" required>
+                            {% for a in apartments %}<option value="{{ a.id }}">{{ a.apartment_number }}</option>{% endfor %}
+                        </select></div>
+                    {% endif %}
+                    <div class="{{ is_admin ? 'col-5' : 'col-12' }}"><label class="form-label small" for="r-year">Année</label>
+                        <select class="form-select form-select-sm" id="r-year" name="year">
+                            {% for y in years %}<option value="{{ y }}" {{ y == year ? 'selected' }}>{{ y }}</option>{% endfor %}
+                        </select></div>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent"><button class="btn btn-primary btn-sm">Afficher</button></div>
+        </form>
+    </div>
+{% else %}
+    <div class="col-12"><div class="alert alert-info">Aucun appartement n'est rattaché à votre compte : aucun rapport disponible.</div></div>
+{% endif %}
+</div>
+{% endblock %}

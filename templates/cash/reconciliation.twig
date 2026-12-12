@@ -1,0 +1,25 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Rapprochement — Syndic App{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Rapprochement de la caisse</h1>
+    <a href="/cash" class="btn btn-outline-secondary btn-sm">Journal</a>
+</div>
+<p class="text-muted">Compare le journal de caisse aux paiements, dépenses, affectations et statuts de cotisations.
+    Solde actuel : <strong>{{ summary.balance|number_format(2, ',', ' ') }} DH</strong>.</p>
+{% if issues %}
+<div class="alert alert-danger">{{ issues|length }} incohérence(s) détectée(s). Ne corrigez jamais une écriture à la main : annulez l'opération source et refaites-la.</div>
+<div class="table-responsive">
+<table class="table table-sm bg-white">
+    <thead><tr><th>Anomalie</th><th>Référence</th><th>N°</th><th class="text-end">Attendu</th><th class="text-end">Trouvé</th></tr></thead>
+    <tbody>
+    {% for i in issues %}
+        <tr><td>{{ i.message }}</td><td>{{ i.ref }}</td><td>{{ i.id }}</td><td class="text-end">{{ i.expected }}</td><td class="text-end">{{ i.found }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="alert alert-success">Aucune incohérence : le journal correspond aux opérations sources.</div>
+{% endif %}
+{% endblock %}

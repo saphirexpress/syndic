@@ -1,0 +1,20 @@
+{# Tableaux d'un rapport : partagés par la page HTML (Bootstrap) et le PDF (styles .rep) #}
+{% for b in r.blocks %}
+<h2 class="h6 mt-4 mb-2 block-title">{{ b.title }}</h2>
+<div class="table-responsive">
+<table class="rep table table-sm table-striped align-middle">
+    <thead><tr>{% for c in b.columns %}<th class="{{ c[1] == 'money' ? 'r' : '' }}">{{ c[0] }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in b.rows %}
+        <tr>{% for c in b.columns %}<td class="{{ c[1] == 'money' ? 'r' : '' }}">{{ row[loop.index0]|report_cell(c[1]) }}</td>{% endfor %}</tr>
+    {% else %}
+        <tr><td colspan="{{ b.columns|length }}" class="text-muted">{{ b.empty ?: 'Aucune donnée.' }}</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if b.total %}
+    <tfoot><tr class="tot">{% for c in b.columns %}<th class="{{ c[1] == 'money' ? 'r' : '' }}">{{ b.total[loop.index0]|report_cell(c[1]) }}</th>{% endfor %}</tr></tfoot>
+    {% endif %}
+</table>
+</div>
+{% endfor %}
+{% for n in r.notes %}<p class="note small text-muted">{{ n }}</p>{% endfor %}

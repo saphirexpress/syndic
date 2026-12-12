@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<style>
+    body { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; color: #222; }
+    h1 { font-size: 18px; margin: 0; }
+    .head { border-bottom: 2px solid #222; padding-bottom: 8px; margin-bottom: 14px; }
+    .title { font-size: 15px; font-weight: bold; text-align: center; margin: 12px 0; letter-spacing: 1px; }
+    table.info { width: 100%; border-collapse: collapse; }
+    table.info td { padding: 5px 4px; border-bottom: 1px solid #ddd; vertical-align: top; }
+    table.info td.k { width: 38%; color: #555; }
+    table.alloc { width: 100%; border-collapse: collapse; margin-top: 4px; }
+    table.alloc th, table.alloc td { border: 1px solid #bbb; padding: 4px 6px; }
+    table.alloc th { background: #eee; text-align: left; }
+    .r { text-align: right; }
+    .amount { font-size: 16px; font-weight: bold; }
+    .cancelled { color: #b00020; font-size: 20px; font-weight: bold; text-align: center; border: 3px solid #b00020; padding: 6px; margin: 10px 0; }
+    .foot { margin-top: 30px; font-size: 9px; color: #777; }
+    .sign { margin-top: 28px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="head"><h1>{{ building }}</h1>Syndic de copropriété</div>
+<div class="title">REÇU DE PAIEMENT</div>
+{% if p.status == 'cancelled' %}<div class="cancelled">PAIEMENT ANNULÉ — {{ p.cancel_reason }}</div>{% endif %}
+<table class="info">
+    <tr><td class="k">Référence</td><td><strong>{{ p.payment_reference }}</strong></td></tr>
+    <tr><td class="k">Appartement</td><td>N° {{ p.apartment_number }} — {{ p.owner_name }}</td></tr>
+    <tr><td class="k">Date de paiement</td><td>{{ p.payment_date|date('d/m/Y') }}</td></tr>
+    <tr><td class="k">Mode de paiement</td><td>{{ {'cash': 'Espèces', 'bank_transfer': 'Virement bancaire', 'other': 'Autre'}[p.payment_method] }}</td></tr>
+    <tr><td class="k">Montant reçu</td><td class="amount">{{ p.amount|number_format(2, ',', ' ') }} {{ currency }}</td></tr>
+</table>
+<p><strong>Période(s) concernée(s)</strong></p>
+<table class="alloc">
+    <tr><th>Période</th><th class="r">Montant affecté</th></tr>
+    {% for a in allocs %}
+    <tr><td>{{ month_name(a.period_month) }} {{ a.period_year }}</td><td class="r">{{ a.allocated_amount|number_format(2, ',', ' ') }} {{ currency }}</td></tr>
+    {% endfor %}
+</table>
+<div class="sign">Le syndic</div>
+<div class="foot">Document généré le {{ generated_at|date('d/m/Y H:i') }}. Reçu {{ p.payment_reference }}.</div>
+</body>
+</html>

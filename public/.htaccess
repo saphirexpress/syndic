@@ -1,0 +1,21 @@
+# Hébergement Apache standard (EthioDeploy) : toute URL qui n'est pas un fichier existant passe par index.php.
+# Les dossiers sont aussi réécrits : pas de listing de répertoire (/assets/ → 404).
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
+
+# Compression des pages et assets texte
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>
+
+# Cache navigateur des fichiers statiques (les pages PHP envoient « no-store »)
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "public, max-age=3600"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+    <If "%{REQUEST_URI} =~ m#^/assets/vendor/#">
+        Header set Cache-Control "public, max-age=2592000"
+    </If>
+</IfModule>

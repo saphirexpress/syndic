@@ -1,0 +1,32 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Solde initial — Syndic App{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Solde initial de la caisse</h1>
+{% if current %}
+<div class="alert alert-info" style="max-width: 640px;">
+    Solde initial en vigueur : <strong>{{ current.transaction_type == 'income' ? '' : '−' }}{{ current.amount|number_format(2, ',', ' ') }} DH</strong>
+    au {{ current.transaction_date|date('d/m/Y') }} (version {{ current.source_id }}).
+    Le corriger ajoute une écriture d'annulation puis une nouvelle version : l'ancienne écriture n'est jamais modifiée.
+</div>
+{% endif %}
+{% if error %}<div class="alert alert-danger" style="max-width: 640px;">{{ error }}</div>{% endif %}
+<form method="post" action="/cash/opening" class="card card-body" style="max-width: 640px;" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label" for="amount">Montant (DH)</label>
+            <input class="form-control" id="amount" name="amount" inputmode="decimal" value="{{ v.amount ?? '' }}" required>
+            <div class="form-text">0 = aucun solde initial (annule l'existant). Négatif autorisé (découvert).</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="date">Date</label>
+            <input type="date" class="form-control" id="date" name="date" value="{{ v.date }}" max="{{ 'now'|date('Y-m-d') }}" required>
+        </div>
+    </div>
+    <div class="mt-4">
+        <button class="btn btn-primary">{{ current ? 'Corriger le solde initial' : 'Enregistrer' }}</button>
+        <a href="/cash" class="btn btn-link">Annuler</a>
+    </div>
+</form>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "layouts/main.twig" %}
+{% block title %}{{ x.label }} — Syndic App{% endblock %}
+{% block content %}
+{% set isAdmin = auth_user().role == 'admin' %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">{{ x.label }}
+        {% if x.status == 'paid' %}<span class="badge text-bg-success">Payée</span>
+        {% elseif x.status == 'pending' %}<span class="badge text-bg-warning">En attente</span>
+        {% else %}<span class="badge text-bg-danger">Annulée</span>{% endif %}
+    </h1>
+    <div>
+        <a href="/expenses" class="btn btn-outline-secondary btn-sm">Liste</a>
+        {% if isAdmin and x.status == 'pending' %}<a href="/expenses/{{ x.id }}/edit" class="btn btn-outline-primary btn-sm">Modifier</a>{% endif %}
+    </div>
+</div>
+<dl class="row card card-body" style="max-width: 680px;">
+    <dt class="col-sm-4">Catégorie</dt><dd class="col-sm-8">{{ x.category_name }} ({{ x.category_type == 'fixed' ? 'fixe' : 'variable' }})</dd>
+    <dt class="col-sm-4">Montant</dt><dd class="col-sm-8"><strong>{{ x.amount|number_format(2, ',', ' ') }} DH</strong></dd>
+    <dt class="col-sm-4">Date</dt><dd class="col-sm-8">{{ x.expense_date|date('d/m/Y') }}</dd>
+    {% if x.paid_at %}<dt class="col-sm-4">Payée le</dt><dd class="col-sm-8">{{ x.paid_at|date('d/m/Y') }}</dd>{% endif %}
+    <dt class="col-sm-4">Effectué par</dt><dd class="col-sm-8">{{ x.purchased_by ?? '—' }}</dd>
+    <dt class="col-sm-4">Description</dt><dd class="col-sm-8">{{ x.description ?? '—' }}</dd>
+    <dt class="col-sm-4">Justificatif</dt>
+    <dd class="col-sm-8">{% if x.receipt_path %}<a href="/expenses/{{ x.id }}/receipt" target="_blank">Consulter</a> <span class="text-muted small">({{ x.receipt_original_name }})</span>{% else %}—{% endif %}</dd>
+    {% if x.recurring_expense_id %}<dt class="col-sm-4">Origine</dt><dd class="col-sm-8">Dépense récurrente ({{ month_name(x.period|date('n')) }} {{ x.period|date('Y') }})</dd>{% endif %}
+    {% if isAdmin %}<dt class="col-sm-4">Saisie par</dt><dd class="col-sm-8">{{ x.creator_first }} {{ x.creator_last }}</dd>{% endif %}
+    {% if x.status == 'cancelled' %}<dt class="col-sm-4 text-danger">Annulation</dt><dd class="col-sm-8">{{ x.cancelled_at|date('d/m/Y H:i') }} — {{ x.cancel_reason }}</dd>{% endif %}
+</dl>
+
+{% if isAdmin and x.status == 'pending' %}
+<form method="post" action="/expenses/{{ x.id }}/pay" class="card card-body mb-3" style="max-width: 680px;">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2 class="h6">Marquer comme payée</h2>
+    <p class="small text-muted mb-2">Une sortie de caisse de {{ x.amount|number_format(2, ',', ' ') }} DH sera enregistrée.</p>
+    <div class="input-group">
+        <input type="date" class="form-control" name="paid_at" value="{{ 'now'|date('Y-m-d') }}" max="{{ 'now'|date('Y-m-d') }}" required>
+        <button class="btn btn-success">Marquer payée</button>
+    </div>
+</form>
+{% endif %}
+
+{% if isAdmin and x.status != 'cancelled' %}
+<form method="post" action="/expenses/{{ x.id }}/cancel" class="card card-body border-danger" style="max-width: 680px;"
+      data-confirm="Annuler cette dépense ? Cette action est tracée.">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2 class="h6 text-danger">Annuler cette dépense</h2>
+    <p class="small text-muted mb-2">{{ x.status == 'paid' ? 'Une écriture inverse sera ajoutée à la caisse ; la dépense reste dans l\'historique.' : 'La dépense n\'a pas encore touché la caisse.' }}</p>
+    <div class="input-group">
+        <input class="form-control" name="reason" placeholder="Motif (obligatoire)" maxlength="255" required>
+        <button class="btn btn-outline-danger">Annuler la dépense</button>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

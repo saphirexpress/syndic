@@ -1,0 +1,29 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Écriture {{ t.id }} — Syndic App{% endblock %}
+{% block content %}
+{% set srcLabel = {'payment': 'Paiement', 'expense': 'Dépense', 'opening_balance': 'Solde initial', 'reversal': 'Annulation'} %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Écriture n° {{ t.id }}
+        <span class="badge text-bg-{{ t.transaction_type == 'income' ? 'success' : 'danger' }}">{{ t.transaction_type == 'income' ? 'Entrée' : 'Sortie' }}</span></h1>
+    <a href="/cash" class="btn btn-outline-secondary btn-sm">Journal</a>
+</div>
+<dl class="row card card-body" style="max-width: 680px;">
+    <dt class="col-sm-4">Date</dt><dd class="col-sm-8">{{ t.transaction_date|date('d/m/Y') }}</dd>
+    <dt class="col-sm-4">Libellé</dt><dd class="col-sm-8">{{ t.label }}</dd>
+    <dt class="col-sm-4">Montant</dt><dd class="col-sm-8"><strong>{{ t.amount|number_format(2, ',', ' ') }} DH</strong></dd>
+    <dt class="col-sm-4">Source</dt>
+    <dd class="col-sm-8">{{ srcLabel[t.source_type] }}
+        {% if t.source_type == 'payment' %} — <a href="/payments/{{ t.source_id }}">voir le paiement</a>
+        {% elseif t.source_type == 'expense' %} — <a href="/expenses/{{ t.source_id }}">voir la dépense</a>
+        {% elseif t.source_type == 'reversal' %} — annule l'écriture <a href="/cash/{{ t.source_id }}">n° {{ t.source_id }}</a>
+        {% elseif t.source_type == 'opening_balance' %} (version {{ t.source_id }}){% endif %}
+    </dd>
+    <dt class="col-sm-4">Solde cumulé</dt><dd class="col-sm-8">{{ t.running|number_format(2, ',', ' ') }} DH</dd>
+    <dt class="col-sm-4">Saisie par</dt><dd class="col-sm-8">{{ t.creator_first }} {{ t.creator_last }} le {{ t.created_at|date('d/m/Y H:i') }}</dd>
+    {% if reversal %}
+    <dt class="col-sm-4 text-danger">Annulée</dt>
+    <dd class="col-sm-8">par l'écriture <a href="/cash/{{ reversal.id }}">n° {{ reversal.id }}</a> ({{ reversal.transaction_date|date('d/m/Y') }})</dd>
+    {% endif %}
+</dl>
+<p class="small text-muted">Cette écriture est immuable.</p>
+{% endblock %}

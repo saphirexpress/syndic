@@ -1,0 +1,42 @@
+{% extends "layouts/base.twig" %}
+{% block body %}
+{% set u = auth_user() %}
+<nav class="navbar navbar-expand-md navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="/">Syndic App</a>
+        {% if u %}
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="Menu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="nav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link" href="/">Accueil</a></li>
+                {% if u.role == 'admin' %}
+                <li class="nav-item"><a class="nav-link" href="/apartments">Appartements</a></li>
+                <li class="nav-item"><a class="nav-link" href="/contributions">Cotisations</a></li>
+                <li class="nav-item"><a class="nav-link" href="/payments">Paiements</a></li>
+                <li class="nav-item"><a class="nav-link" href="/users">Utilisateurs</a></li>
+                {% elseif u.apartment_id %}
+                <li class="nav-item"><a class="nav-link" href="/apartments/{{ u.apartment_id }}">Mon appartement</a></li>
+                {% endif %}
+                <li class="nav-item"><a class="nav-link" href="/expenses">Dépenses</a></li>
+                <li class="nav-item"><a class="nav-link" href="/cash">Caisse</a></li>
+                <li class="nav-item"><a class="nav-link" href="/reports">Rapports</a></li>
+            </ul>
+            <span class="navbar-text me-3">
+                <a class="text-decoration-none text-light" href="/profile">{{ u.first_name }} {{ u.last_name }}</a>
+                <span class="badge text-bg-secondary">{{ u.role == 'admin' ? 'Syndic' : 'Résident' }}</span>
+            </span>
+            <form method="post" action="/logout" class="d-flex">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button class="btn btn-outline-light btn-sm">Déconnexion</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</nav>
+<main class="container py-4">
+    {% include "layouts/_flash.twig" %}
+    {% block content %}{% endblock %}
+</main>
+{% endblock %}

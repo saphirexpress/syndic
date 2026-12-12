@@ -1,0 +1,58 @@
+{% extends "layouts/main.twig" %}
+{% block title %}{{ editing ? 'Modifier' : 'Ajouter' }} une dépense récurrente — Syndic App{% endblock %}
+{% macro err(errors, key) %}{% if errors[key] is defined %}<div class="invalid-feedback d-block">{{ errors[key] }}</div>{% endif %}{% endmacro %}
+{% block content %}
+{% import _self as f %}
+<h1 class="h3 mb-3">{{ editing ? 'Modifier le modèle' : 'Nouveau modèle de dépense récurrente' }}</h1>
+<form method="post" action="{{ editing ? '/recurring-expenses/' ~ editing.id : '/recurring-expenses' }}" class="card card-body" style="max-width: 680px;" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label" for="label">Libellé</label>
+            <input class="form-control" id="label" name="label" value="{{ v.label ?? '' }}" required maxlength="190">
+            {{ f.err(errors, 'label') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="category_id">Catégorie</label>
+            <select class="form-select" id="category_id" name="category_id" required>
+                <option value="">— Choisir —</option>
+                {% for c in categories %}<option value="{{ c.id }}" {{ v.category_id == c.id ? 'selected' }}>{{ c.name }} ({{ c.type == 'fixed' ? 'fixe' : 'variable' }})</option>{% endfor %}
+            </select>
+            {{ f.err(errors, 'category_id') }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="amount">Montant (DH)</label>
+            <input class="form-control" id="amount" name="amount" inputmode="decimal" value="{{ v.amount ?? '' }}" required>
+            {{ f.err(errors, 'amount') }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="frequency">Fréquence</label>
+            <select class="form-select" id="frequency" name="frequency">
+                <option value="monthly" {{ v.frequency == 'monthly' ? 'selected' }}>Mensuelle</option>
+                <option value="quarterly" {{ v.frequency == 'quarterly' ? 'selected' }}>Trimestrielle</option>
+                <option value="yearly" {{ v.frequency == 'yearly' ? 'selected' }}>Annuelle</option>
+            </select>
+            {{ f.err(errors, 'frequency') }}
+        </div>
+        <div class="col-md-4"></div>
+        <div class="col-md-6">
+            <label class="form-label" for="start_date">Date de début</label>
+            <input type="date" class="form-control" id="start_date" name="start_date" value="{{ v.start_date ?? '' }}" required>
+            {{ f.err(errors, 'start_date') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="end_date">Date de fin <span class="text-muted">(facultatif)</span></label>
+            <input type="date" class="form-control" id="end_date" name="end_date" value="{{ v.end_date ?? '' }}">
+            {{ f.err(errors, 'end_date') }}
+        </div>
+        <div class="col-12 form-check ms-2">
+            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1" {{ v.is_active ?? 1 ? 'checked' }}>
+            <label class="form-check-label" for="is_active">Actif</label>
+        </div>
+    </div>
+    <div class="mt-4">
+        <button class="btn btn-primary">Enregistrer</button>
+        <a href="/recurring-expenses" class="btn btn-link">Annuler</a>
+    </div>
+</form>
+{% endblock %}

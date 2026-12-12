@@ -1,0 +1,11 @@
+{% extends "layouts/base.twig" %}
+{% block body_class %}bg-light d-flex align-items-center min-vh-100{% endblock %}
+{% block body %}
+<main class="container" style="max-width: 420px;">
+    <h1 class="h3 text-center mb-4">Syndic App</h1>
+    {% include "layouts/_flash.twig" %}
+    <div class="card shadow-sm"><div class="card-body p-4">
+        {% block content %}{% endblock %}
+    </div></div>
+</main>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "layouts/main.twig" %}
+{% block title %}{{ editing ? 'Modifier' : 'Ajouter' }} un utilisateur — Syndic App{% endblock %}
+{% macro err(errors, key) %}{% if errors[key] is defined %}<div class="invalid-feedback d-block">{{ errors[key] }}</div>{% endif %}{% endmacro %}
+{% block content %}
+{% import _self as f %}
+<h1 class="h3 mb-3">{{ editing ? 'Modifier l\'utilisateur' : 'Nouvel utilisateur' }}</h1>
+<form method="post" action="{{ editing ? '/users/' ~ editing.id : '/users' }}" class="card card-body" style="max-width: 640px;" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label" for="first_name">Prénom</label>
+            <input class="form-control" id="first_name" name="first_name" value="{{ v.first_name ?? '' }}" required>
+            {{ f.err(errors, 'first_name') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="last_name">Nom</label>
+            <input class="form-control" id="last_name" name="last_name" value="{{ v.last_name ?? '' }}" required>
+            {{ f.err(errors, 'last_name') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="email">Email</label>
+            <input type="email" class="form-control" id="email" name="email" value="{{ v.email ?? '' }}" required>
+            {{ f.err(errors, 'email') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="phone">Téléphone</label>
+            <input class="form-control" id="phone" name="phone" value="{{ v.phone ?? '' }}">
+            {{ f.err(errors, 'phone') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="role">Rôle</label>
+            <select class="form-select" id="role" name="role">
+                <option value="resident" {{ (v.role ?? '') == 'resident' ? 'selected' }}>Résident</option>
+                <option value="admin" {{ (v.role ?? '') == 'admin' ? 'selected' }}>Administrateur (syndic)</option>
+            </select>
+            {{ f.err(errors, 'role') }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="apartment_id">Appartement (résident)</label>
+            <select class="form-select" id="apartment_id" name="apartment_id">
+                <option value="">—</option>
+                {% for a in apartments %}
+                <option value="{{ a.id }}" {{ (v.apartment_id ?? '') == a.id ? 'selected' }}>{{ a.apartment_number }}</option>
+                {% endfor %}
+            </select>
+            {{ f.err(errors, 'apartment_id') }}
+        </div>
+        <div class="col-12">
+            <label class="form-label" for="password">Mot de passe{{ editing ? ' (laisser vide pour ne pas changer)' : '' }}</label>
+            <input type="password" class="form-control" id="password" name="password" autocomplete="new-password">
+            <div class="form-text">10 caractères minimum, avec au moins une lettre et un chiffre.</div>
+            {{ f.err(errors, 'password') }}
+        </div>
+        <div class="col-12 form-check ms-2">
+            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1" {{ v.is_active ?? 1 ? 'checked' }}>
+            <label class="form-check-label" for="is_active">Compte actif</label>
+        </div>
+    </div>
+    <div class="mt-4">
+        <button class="btn btn-primary">Enregistrer</button>
+        <a href="/users" class="btn btn-link">Annuler</a>
+    </div>
+</form>
+{% endblock %}

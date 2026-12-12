@@ -1,0 +1,9 @@
+/vendor/
+.env
+storage/logs/*
+storage/cache/*
+storage/receipts/*
+storage/backups/*
+!storage/**/.gitkeep
+.idea/
+.vscode/

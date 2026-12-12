@@ -1,0 +1,10 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Erreur {{ code }} — Syndic App{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+    <h1 class="display-4">{{ code }}</h1>
+    <p class="lead">{{ code == 403 ? 'Accès refusé' : (code == 404 ? 'Page introuvable' : title) }}</p>
+    <p class="text-muted">{{ message }}</p>
+    <a href="/" class="btn btn-primary">Retour à l'accueil</a>
+</div>
+{% endblock %}

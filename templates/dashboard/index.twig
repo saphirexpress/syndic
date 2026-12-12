@@ -1,0 +1,119 @@
+{% extends "layouts/main.twig" %}
+{% block title %}Tableau de bord — Syndic App{% endblock %}
+{% block content %}
+{% set isAdmin = d.role == 'admin' %}
+{% set k = d.kpis %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-3 gap-2">
+    <div>
+        <h1 class="h3 mb-0">Tableau de bord</h1>
+        <div class="text-muted small">{{ message }}</div>
+    </div>
+    <form method="get" action="/" class="row g-2 align-items-end">
+        <div class="col-auto">
+            <label class="form-label mb-0 small" for="month">Mois</label>
+            <select class="form-select form-select-sm" id="month" name="month" data-autosubmit>
+                {% for m in 1..12 %}<option value="{{ m }}" {{ m == month ? 'selected' }}>{{ month_name(m) }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-0 small" for="year">Année</label>
+            <select class="form-select form-select-sm" id="year" name="year" data-autosubmit>
+                {% for y in years %}<option value="{{ y }}" {{ y == year ? 'selected' }}>{{ y }}</option>{% endfor %}
+            </select>
+        </div>
+        <noscript><div class="col-auto"><button class="btn btn-sm btn-outline-secondary">Afficher</button></div></noscript>
+        <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-primary" id="refresh">Actualiser</button></div>
+    </form>
+</div>
+
+<div id="dashboard" data-url="/dashboard/data?year={{ year }}&amp;month={{ month }}">
+<p class="small text-muted mb-2">Période : <strong id="period-label">{{ d.period.label }}</strong> — graphiques sur les 12 mois se terminant à cette période.
+    <span id="updated" class="ms-2"></span></p>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="card h-100 border-primary"><div class="card-body">
+        <div class="small text-muted">Solde actuel</div>
+        <div class="fs-4 fw-bold {{ k.balance < 0 ? 'text-danger' : 'text-primary' }}" data-kpi="balance">{{ k.balance|number_format(2, ',', ' ') }} DH</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 border-success"><div class="card-body">
+        <div class="small text-muted">Recettes du mois</div>
+        <div class="fs-4 fw-bold text-success" data-kpi="income">{{ k.income|number_format(2, ',', ' ') }} DH</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 border-danger"><div class="card-body">
+        <div class="small text-muted">Dépenses du mois</div>
+        <div class="fs-4 fw-bold text-danger" data-kpi="expense">{{ k.expense|number_format(2, ',', ' ') }} DH</div>
+    </div></div></div>
+    {% if isAdmin %}
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="small text-muted">Cotisations attendues</div>
+        <div class="fs-4 fw-bold" data-kpi="expected">{{ k.expected|number_format(2, ',', ' ') }} DH</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="small text-muted">Cotisations encaissées</div>
+        <div class="fs-4 fw-bold text-success" data-kpi="collected">{{ k.collected|number_format(2, ',', ' ') }} DH</div>
+        <div class="progress mt-1" style="height: 6px;" role="progressbar" aria-label="Taux d'encaissement"><div class="progress-bar bg-success" id="rate-bar" style="width: {{ k.rate }}%"></div></div>
+        <div class="small text-muted mt-1">Reste : <span data-kpi="remaining">{{ k.remaining|number_format(2, ',', ' ') }} DH</span></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 border-success"><div class="card-body">
+        <div class="small text-muted">Appartements à jour</div>
+        <div class="fs-4 fw-bold text-success"><span data-kpi="apartments_ok" data-fmt="int">{{ k.apartments_ok }}</span> <span class="fs-6 text-muted">/ <span data-kpi="apartments_total" data-fmt="int">{{ k.apartments_total }}</span></span></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 border-danger"><div class="card-body">
+        <div class="small text-muted">Appartements en retard</div>
+        <div class="fs-4 fw-bold {{ k.apartments_late > 0 ? 'text-danger' : 'text-success' }}" data-kpi="apartments_late" data-fmt="int">{{ k.apartments_late }}</div>
+        <a href="/contributions?view=unpaid" class="small">Voir les impayés</a>
+    </div></div></div>
+    {% elseif d.mine is defined %}
+    <div class="col-6 col-lg-3"><div class="card h-100 {{ d.mine.up_to_date ? 'border-success' : 'border-danger' }}"><div class="card-body">
+        <div class="small text-muted">Mon appartement {{ d.mine.apartment_number }}</div>
+        <div class="fs-5 fw-bold"><span class="badge text-bg-{{ d.mine.up_to_date ? 'success' : 'danger' }}" id="mine-badge">{{ d.mine.up_to_date ? 'À jour' : d.mine.overdue_count ~ ' cotisation(s) en retard' }}</span></div>
+        <div class="small text-muted mt-1">Reste dû : <strong id="mine-remaining">{{ d.mine.remaining|number_format(2, ',', ' ') }} DH</strong></div>
+        <a href="/apartments/{{ d.mine.apartment_id }}" class="small">Détails et historique</a>
+    </div></div></div>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-7"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Recettes et dépenses (12 mois)</h2>
+        <div style="position: relative; height: 280px;"><canvas id="chart-flows" aria-label="Recettes et dépenses sur 12 mois" role="img"></canvas></div>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Dépenses fixes / variables (12 mois)</h2>
+        <div style="position: relative; height: 280px;"><canvas id="chart-split" aria-label="Répartition des dépenses fixes et variables" role="img"></canvas></div>
+    </div></div></div>
+    <div class="col-lg-7"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Évolution du solde de la caisse</h2>
+        <div style="position: relative; height: 280px;"><canvas id="chart-balance" aria-label="Évolution du solde de la caisse" role="img"></canvas></div>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card h-100"><div class="card-body">
+        <h2 class="h6" id="contrib-title">{{ d.charts.contrib.title }}</h2>
+        <div style="position: relative; height: 280px;"><canvas id="chart-contrib" aria-label="Suivi des cotisations" role="img"></canvas></div>
+    </div></div></div>
+</div>
+<div id="chart-error" class="alert alert-warning d-none">Les graphiques n'ont pas pu être chargés (bibliothèque Chart.js indisponible). Les chiffres ci-dessus restent valables.</div>
+
+<h2 class="h5">Dernières opérations</h2>
+<div class="table-responsive">
+<table class="table table-sm table-striped bg-white align-middle">
+    <thead><tr><th>Date</th><th>Libellé</th><th>{{ isAdmin ? 'Appartement / catégorie' : 'Catégorie' }}</th><th>Type</th><th class="text-end">Montant</th></tr></thead>
+    <tbody id="latest-body">
+    {% for r in d.latest %}
+        <tr>
+            <td>{{ r.date }}</td><td>{{ r.label }}</td><td>{{ r.context }}</td>
+            <td><span class="badge text-bg-{{ r.type == 'income' ? 'success' : 'danger' }}">{{ r.type == 'income' ? 'Entrée' : 'Sortie' }}</span></td>
+            <td class="text-end">{{ r.amount|number_format(2, ',', ' ') }} DH</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="5" class="text-center text-muted">Aucune opération.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/assets/vendor/chartjs/chart.umd.min.js"></script>
+<script src="/assets/js/dashboard.js"></script>
+{% endblock %}

@@ -1,0 +1,5 @@
+# Filet de sécurité. Le bon réglage est de pointer le document root sur public/ (voir docs/DEPLOIEMENT.md).
+# Si l'hébergeur impose la racine du projet, tout est redirigé vers public/ : .env, vendor/, src/, storage/,
+# database/ ne sont alors jamais servis (ils donneraient un 404).
+RewriteEngine On
+RewriteRule ^(.*)$ public/$1 [L]
