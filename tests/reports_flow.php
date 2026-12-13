@@ -44,7 +44,7 @@ $pdo->exec("INSERT INTO contributions (apartment_id, period_month, period_year, 
 $cid = fn(int $a, int $y, int $m) => (int)$pdo->query("SELECT id FROM contributions WHERE apartment_id=$a AND period_year=$y AND period_month=$m")->fetchColumn();
 
 $payments = new PaymentService($pdo, new PaymentRepository($pdo), new ContributionRepository($pdo), new TransactionRepository($pdo), new ApartmentRepository($pdo), new AuditLogRepository($pdo));
-$storage  = new ReceiptStorage($ctx['config']['paths']['receipts']);
+$storage  = new ReceiptStorage($pdo);
 $expenses = new ExpenseService($pdo, new ExpenseRepository($pdo), new ExpenseCategoryRepository($pdo), new TransactionRepository($pdo), new AuditLogRepository($pdo), $storage);
 $fixedCat = (int)$pdo->query("SELECT id FROM expense_categories WHERE type='fixed' AND is_active=1 ORDER BY id LIMIT 1")->fetchColumn();
 $varCat   = (int)$pdo->query("SELECT id FROM expense_categories WHERE type='variable' AND is_active=1 ORDER BY id LIMIT 1")->fetchColumn();
@@ -76,6 +76,16 @@ $pdo->exec("UPDATE transactions SET transaction_date='2017-06-22' WHERE source_t
 $admin = new Client(); $admin->login('t9-admin@example.test', $pw);
 $ra = new Client(); $ra->login('t9-resa@example.test', $pw);
 $rb = new Client(); $rb->login('t9-resb@example.test', $pw);
+
+// --- Sauvegarde téléchargeable (admin seulement, POST + CSRF, journalisée) ---
+$bk = $admin->req('POST', '/backup/download', ['_csrf' => $admin->csrf('/reports')]);
+t('sauvegarde web : admin → 200, gzip, pièce jointe, contenu SQL valide', $bk['code'] === 200 && stripos($bk['headers'], 'application/gzip') !== false
+    && stripos($bk['headers'], 'attachment') !== false && str_contains((string)gzdecode($bk['body']), '-- rows:receipt_files='));
+t('sauvegarde web : téléchargement journalisé', (int)$pdo->query("SELECT COUNT(*) FROM audit_logs WHERE action='backup_downloaded' AND user_id=$adminId")->fetchColumn() === 1);
+t('sauvegarde web : sans jeton CSRF → refusé', $admin->req('POST', '/backup/download', [])['code'] === 403);
+t('sauvegarde web : résident → 403', $ra->req('POST', '/backup/download', ['_csrf' => $ra->csrf('/reports')])['code'] === 403);
+t('sauvegarde web : GET non autorisé', in_array($admin->get('/backup/download')['code'], [404, 405], true));
+t('sauvegarde web : anonyme → pas de téléchargement', (new Client())->req('POST', '/backup/download', [])['code'] !== 200);
 
 // --- Utilitaires de lecture des exports ---
 $fmt = fn(int $c) => ($c < 0 ? '-' : '') . intdiv(abs($c), 100) . ',' . sprintf('%02d', abs($c) % 100);

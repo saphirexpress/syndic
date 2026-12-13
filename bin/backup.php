@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
 
-// Sauvegarde de la base (+ justificatifs). Usage :
-//   php bin/backup.php [--out=DOSSIER] [--keep=14] [--no-receipts]
+// Sauvegarde de la base (justificatifs inclus, stockés en base). Usage :
+//   php bin/backup.php [--out=DOSSIER] [--keep=14]
 // Dossier par défaut : BACKUP_DIR ou storage/backups (hors de public/). Fichiers en 0600.
 // Code de sortie 0 = succès, 1 = échec (utilisable en tâche planifiée).
 $ctx  = require __DIR__ . '/bootstrap.php';
-$opts = getopt('', ['out:', 'keep:', 'no-receipts']);
+$opts = getopt('', ['out:', 'keep:']);
 
 $cfg  = $ctx['config'];
 $out  = rtrim((string)($opts['out'] ?? getenv('BACKUP_DIR') ?: $ctx['root'] . '/storage/backups'), '/\\');
@@ -46,29 +46,7 @@ try {
     exit(1);
 }
 
-// Justificatifs : archive tar (PharData) ; sinon à copier manuellement.
-if (!isset($opts['no-receipts'])) {
-    $dir = $cfg['paths']['receipts'];
-    $files = is_dir($dir) ? array_filter(scandir($dir) ?: [], fn($f) => $f !== '.' && $f !== '..' && $f !== '.gitkeep') : [];
-    if (!$files) {
-        echo "Justificatifs : aucun fichier à sauvegarder ($dir)." . PHP_EOL;
-    } elseif (!class_exists('PharData')) {
-        fwrite(STDERR, "Justificatifs : extension phar absente, copiez le dossier $dir manuellement." . PHP_EOL);
-    } else {
-        try {
-            $tar = "$out/receipts-$stamp.tar";
-            $p = new PharData($tar);
-            $p->buildFromDirectory($dir, '/^(?!.*\.gitkeep$).*$/');
-            unset($p);
-            if ($gz) { (new PharData($tar))->compress(Phar::GZ); @unlink($tar); $tar .= '.gz'; }
-            @chmod($tar, 0600);
-            printf("Justificatifs : %d fichier(s) → %s\n", count($files), $tar);
-        } catch (Throwable $e) {
-            fwrite(STDERR, 'Justificatifs : échec (' . $e->getMessage() . ')' . PHP_EOL);
-            exit(1);
-        }
-    }
-}
+// Les justificatifs sont dans la table receipt_files : ils font partie de la sauvegarde SQL ci-dessus.
 
 // Rotation : on garde les $keep sauvegardes de base les plus récentes (et les archives de justificatifs correspondantes).
 $dumps = glob("$out/syndic-*.sql*") ?: [];

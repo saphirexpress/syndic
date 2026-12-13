@@ -37,7 +37,7 @@ return static function (array $config): array {
     $cashRepo       = new CashRepository($pdo);    $cashService    = new CashService($pdo, $cashRepo, $transactions, $audit);
     $reconciliation = new ReconciliationService(new ReconciliationRepository($pdo));
     $dashboard      = new DashboardService(new DashboardRepository($pdo), $cashService, $apartments, $apartmentService);
-    $storage        = new ReceiptStorage($config['paths']['receipts']);
+    $storage        = new ReceiptStorage($pdo);
     $categories     = new ExpenseCategoryRepository($pdo);
     $expenseRepo    = new ExpenseRepository($pdo);
     $recurringRepo  = new RecurringExpenseRepository($pdo);
@@ -59,6 +59,7 @@ return static function (array $config): array {
         ],
         'ctl' => [
             'dashboard' => new DashboardController($twig, $dashboard),
+            'backup'    => new \App\Controllers\BackupController($pdo, $config['db']['database'], $audit),
             'report'    => new ReportController($twig, $reportService, $reportPdf, $apartments, $audit),
             'auth'      => new AuthController($twig, $auth, $session, $config['trusted_proxies']),
             'users'     => new UserController($twig, $users, $apartments, $userService, $session),

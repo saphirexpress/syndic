@@ -60,12 +60,12 @@ final class ExpenseController extends BaseController
     public function receipt(Request $request, Response $response, array $args): Response
     {
         $x    = $this->visible((int)$args['id'], $request);
-        $path = $x['receipt_path'] ? $this->storage->path($x['receipt_path']) : null;
-        if (!$path) throw new HttpNotFoundException($request, 'Justificatif introuvable.');
+        $data = $x['receipt_path'] ? $this->storage->read($x['receipt_path']) : null;
+        if ($data === null) throw new HttpNotFoundException($request, 'Justificatif introuvable.');
 
         $mime = in_array($x['receipt_mime'], array_keys(ReceiptStorage::MIMES), true) ? $x['receipt_mime'] : 'application/octet-stream';
         $ext  = ReceiptStorage::MIMES[$mime] ?? 'bin';
-        $response->getBody()->write((string)file_get_contents($path));
+        $response->getBody()->write($data);
         return $response
             ->withHeader('Content-Type', $mime)
             ->withHeader('Content-Disposition', 'inline; filename="justificatif-' . (int)$x['id'] . '.' . $ext . '"')

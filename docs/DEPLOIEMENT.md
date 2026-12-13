@@ -15,7 +15,7 @@ Docker sert uniquement au développement local ; il n'est pas nécessaire en pro
 | ☐ | PHP ≥ 8.1 avec `pdo_mysql`, `mbstring`, `fileinfo`, `dom`, `json` | `php bin/preflight.php` le contrôle |
 | ☐ | Base MySQL 8 + compte **dédié** (pas `root`) | fournis par l'hébergeur |
 | ☐ | Document root = dossier `public/` | sinon voir § 2.2 |
-| ☐ | Dossier **persistant** pour les justificatifs | § 4 |
+| ☐ | Hébergeur sans disque persistant : § 4 bis | § 4 bis |
 | ☐ | HTTPS actif sur le domaine | `APP_FORCE_HTTPS=true` |
 | ☐ | Tâche planifiée (cron) pour sauvegarde + rapprochement | § 5 — **À VÉRIFIER** |
 | ☐ | **Ne jamais copier la base locale en production** | elle contient des comptes de test |
@@ -50,7 +50,7 @@ Si l'hébergeur impose la racine du projet, le fichier `.htaccess` à la racine 
 | `APP_FORCE_HTTPS` | `true` | redirection HTTP→HTTPS + HSTS |
 | `TRUSTED_PROXIES` | IP du reverse proxy | **À VÉRIFIER** (voir § 6) |
 | `DB_HOST` `DB_PORT` `DB_DATABASE` `DB_USERNAME` `DB_PASSWORD` | valeurs de l'hébergeur | |
-| `RECEIPTS_DIR` | ex. `/data/syndic/receipts` | dossier **persistant**, hors du dossier déployé |
+| `DATABASE_URL` | `mysql://user:pass@hôte:3306/base` | alternative à `DB_*` (add-on d'hébergeur) |
 | `BACKUP_DIR` | ex. `/data/syndic/backups` | hors de `public/` (le script refuse sinon) |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_MINUTES` | `30` / `480` | |
 
@@ -95,26 +95,34 @@ php bin/preflight.php               # 3. contrôle
 Retour arrière : redéployer la version précédente du code. Il n'existe pas de migration « inverse » : si une migration doit
 être défaite, restaurer la sauvegarde faite à l'étape 1 (§ 5.3) — d'où l'importance de sauvegarder avant.
 
-## 4. Justificatifs : stockage persistant
+## 4. Justificatifs
 
-Les justificatifs de dépenses sont des fichiers (et non des lignes en base) : **ils ne sont pas dans la sauvegarde SQL**.
+Les justificatifs de dépenses (PDF/JPG/PNG, 5 Mo max) sont stockés **dans la base** (table `receipt_files`) : aucun
+dossier à rendre persistant, et ils font partie de chaque sauvegarde SQL. Ils sont servis uniquement par l'application
+après contrôle des droits. (`RECEIPTS_DIR` n'est plus utilisé.)
 
-- `RECEIPTS_DIR` doit pointer vers un dossier **qui survit aux redéploiements** — **À VÉRIFIER** auprès de l'hébergeur
-  (volume persistant, ou dossier hors du répertoire remplacé à chaque déploiement). Si le dossier de l'application est
-  réinitialisé à chaque déploiement, les justificatifs seraient perdus.
-- Ils sont servis uniquement par l'application après contrôle des droits, jamais directement.
-- `php bin/backup.php` en crée une archive `receipts-AAAAMMJJ-HHMMSS.tar.gz` (extension `phar` requise).
+## 4 bis. Hébergeur à conteneur sans disque persistant (ex. EthioDeploy)
+
+1. Ajouter l'add-on **MySQL** : l'hébergeur injecte `DATABASE_URL` (`mysql://utilisateur:motdepasse@hôte:port/base`),
+   lue par l'application (elle prend le pas sur `DB_*`).
+2. Le `Dockerfile` écoute sur `$PORT` (80 en local). Avec `SYNDIC_AUTO_INIT=1`, chaque démarrage exécute
+   `bin/init-production.php` : migrations, données de référence, et **premier administrateur seulement s'il n'y en a aucun**
+   (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, facultatifs `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`).
+3. Variables : `APP_ENV=production`, `APP_DEBUG=false`, `SYNDIC_AUTO_INIT=1`, `ADMIN_*`. `APP_FORCE_HTTPS=true` et
+   `TRUSTED_PROXIES` seulement après avoir vérifié l'adresse des proxys de l'hébergeur (voir § 6).
+4. Pas d'accès shell ni cron : **sauvegarde = Rapports → « Télécharger une sauvegarde »** (admin, journalisé). À faire
+   régulièrement et à conserver hors de l'hébergeur. Les sessions sont perdues à chaque redémarrage (reconnexion).
 
 ## 5. Sauvegardes et restauration
 
 ### 5.1 Sauvegarder
 
 ```bash
-php bin/backup.php [--out=DOSSIER] [--keep=14] [--no-receipts]
+php bin/backup.php [--out=DOSSIER] [--keep=14]
 ```
 
 - Dump logique en **PHP pur** (aucun `mysqldump` requis) : instantané cohérent, sans bloquer l'application.
-- Produit `syndic-AAAAMMJJ-HHMMSS.sql.gz`, son empreinte `.sha256`, et l'archive des justificatifs. Fichiers en `0600`.
+- Produit `syndic-AAAAMMJJ-HHMMSS.sql.gz`, son empreinte `.sha256` (justificatifs inclus). Fichiers en `0600`.
 - Rotation : conserve les `--keep` dernières (14 par défaut), supprime les plus anciennes avec leur archive.
 - Refuse d'écrire dans `public/`. Code de sortie `1` en cas d'échec.
 
@@ -152,7 +160,7 @@ php bin/reconcile.php && php bin/preflight.php
 - Le fichier est vérifié avant toute écriture : empreinte SHA-256, en-tête Syndic App, fin de fichier présente.
   Un fichier altéré, tronqué ou étranger est refusé.
 - Après restauration, le nombre de lignes de chaque table est comparé à celui consigné dans la sauvegarde.
-- Les justificatifs : décompresser `receipts-….tar.gz` dans `RECEIPTS_DIR`.
+- Les justificatifs sont restaurés avec la base.
 - La restauration remplace les tables : **les opérations saisies depuis la sauvegarde sont perdues**.
   Prévenez l'administrateur et refaites les saisies manquantes.
 
@@ -198,5 +206,4 @@ Limites assumées :
 | Tous les utilisateurs bloqués à la connexion | reverse proxy : tous partagent une IP | renseigner `TRUSTED_PROXIES` (§ 6) |
 | Boucle de redirection HTTPS | le proxy ne transmet pas `X-Forwarded-Proto` | le faire configurer, ou désactiver `APP_FORCE_HTTPS` le temps du diagnostic |
 | Graphiques absents | `public/assets/vendor/` non déployé | vérifier que le dossier est dans le dépôt |
-| Justificatifs introuvables après un déploiement | `RECEIPTS_DIR` dans le dossier déployé | § 4, restaurer l'archive |
 | `bin/reconcile.php` signale une anomalie | écriture de caisse incohérente (saisie directe en base ?) | ne rien corriger à la main ; analyser avec le code d'anomalie, restaurer si nécessaire |

@@ -42,7 +42,7 @@ foreach ($apts as $a) for ($m = 1; $m <= 12; $m++) $pdo->exec("INSERT INTO contr
 $cashRepo = new CashRepository($pdo);
 $audit = new AuditLogRepository($pdo); $tx = new TransactionRepository($pdo);
 $payments = new PaymentService($pdo, new PaymentRepository($pdo), new ContributionRepository($pdo), $tx, new ApartmentRepository($pdo), $audit);
-$expenses = new ExpenseService($pdo, new ExpenseRepository($pdo), new ExpenseCategoryRepository($pdo), $tx, $audit, new ReceiptStorage($ctx['config']['paths']['receipts']));
+$expenses = new ExpenseService($pdo, new ExpenseRepository($pdo), new ExpenseCategoryRepository($pdo), $tx, $audit, new ReceiptStorage($pdo));
 $cash = new CashService($pdo, $cashRepo, $tx, $audit);
 $recon = new ReconciliationService(new ReconciliationRepository($pdo));
 $cats = $pdo->query('SELECT id FROM expense_categories WHERE is_active=1 ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);

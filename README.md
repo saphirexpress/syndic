@@ -83,7 +83,7 @@ Documentation du modèle : [docs/DATABASE.md](docs/DATABASE.md).
 - **Comptabilisation** : « en attente » = aucun effet sur la caisse ; « payée » = sortie de caisse (même transaction SQL) ;
   annuler une dépense payée ajoute une écriture inverse. Une dépense payée n'est jamais modifiée (annuler puis recréer).
 - **Justificatifs** : PDF/JPG/JPEG/PNG, 5 Mo max, type MIME réel vérifié (et cohérent avec l'extension), fichier renommé
-  (32 hex aléatoires), stocké **hors de `public/`** dans `RECEIPTS_DIR` (défaut `storage/receipts`), servi uniquement par
+  (32 hex aléatoires), stocké **en base** (table `receipt_files`, jamais dans `public/`), servi uniquement par
   `/expenses/{id}/receipt` après contrôle des droits. Résident : dépenses **payées** uniquement (liste, détail, justificatif).
 - Filtres : catégorie, fixe/variable, mois, année, statut (admin) ; totaux mensuels fixes / variables / payé / en attente.
 - Tests : `docker compose exec app php tests/expenses_flow.php`
@@ -165,7 +165,7 @@ pages d'erreur sans détail technique, justificatifs hors de `public/`, journal 
 | Commande | Rôle |
 |---|---|
 | `php bin/preflight.php` | contrôle de mise en production (config, comptes de test, dossiers, migrations, cohérence) — `1` si bloquant |
-| `php bin/backup.php [--keep=14]` | sauvegarde de la base (PHP pur, SHA-256) + justificatifs, avec rotation |
+| `php bin/backup.php [--keep=14]` | sauvegarde de la base (PHP pur, SHA-256, justificatifs inclus), avec rotation |
 | `php bin/restore.php FICHIER [--force]` | restauration contrôlée (refuse d'écraser sans `--force`) |
 | `php bin/reconcile.php` | rapprochement financier — `1` si anomalie (à planifier chaque nuit) |
 | `php bin/migrate.php` · `seed.php` · `create-admin.php` | base de données et premier administrateur |
@@ -178,7 +178,8 @@ Variables d'environnement (`.env.example`) :
 | `APP_FORCE_HTTPS` | `false` | redirection HTTPS + HSTS |
 | `TRUSTED_PROXIES` | vide | IP/CIDR du reverse proxy dont on croit `X-Forwarded-For` |
 | `DB_HOST` `DB_PORT` `DB_DATABASE` `DB_USERNAME` `DB_PASSWORD` | — | connexion MySQL |
-| `RECEIPTS_DIR` | `storage/receipts` | justificatifs — **dossier persistant en production** |
+| `DATABASE_URL` | — | `mysql://user:pass@hôte:port/base` (remplace `DB_*`) |
+| `SYNDIC_AUTO_INIT` | `0` | `1` : migrations + premier admin (`ADMIN_EMAIL`/`ADMIN_PASSWORD`) à chaque démarrage du conteneur |
 | `BACKUP_DIR` | `storage/backups` | sauvegardes (hors de `public/`) |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_MINUTES` | `30` / `480` | durée des sessions |
 
@@ -189,7 +190,7 @@ Docker n'est **pas** requis en production. Procédure complète, checklist et d�
 1. `git init && git add . && git commit` (`.env`, `vendor/` et `storage/*` sont ignorés), puis pousser sur GitHub.
 2. Sur EthioDeploy : connecter le dépôt, runtime PHP 8.3 + Apache, **document root = `public/`**.
 3. Build : `composer install --no-dev --optimize-autoloader`.
-4. Variables d'environnement : `APP_ENV=production`, `APP_DEBUG=false`, `APP_FORCE_HTTPS=true`, `DB_*`, `RECEIPTS_DIR` (persistant).
+4. Variables d'environnement : `APP_ENV=production`, `APP_DEBUG=false`, `APP_FORCE_HTTPS=true`, `DB_*` ou `DATABASE_URL` (voir `docs/DEPLOIEMENT.md` § 4 bis pour un hébergeur à conteneur).
 5. `php bin/migrate.php && php bin/seed.php`, puis `ADMIN_PASSWORD=… php bin/create-admin.php email Prénom Nom`.
 6. `php bin/preflight.php` doit se terminer sans `[FAIL]`. Tester `/health` et `/login` en HTTPS.
 7. Planifier `bin/backup.php` et `bin/reconcile.php` (cron de l'hébergeur — à confirmer), et copier les sauvegardes hors du serveur.

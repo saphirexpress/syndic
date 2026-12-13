@@ -6,7 +6,7 @@ namespace App\Support;
 use Psr\Http\Message\UploadedFileInterface;
 
 /**
- * Stockage des justificatifs, HORS du répertoire public.
+ * Stockage des justificatifs dans la table receipt_files (jamais sur disque ni dans public/).
  * Le nom d'origine n'est jamais utilisé : fichier renommé en 32 hex aléatoires + extension déduite du type MIME réel.
  */
 final class ReceiptStorage
@@ -16,7 +16,7 @@ final class ReceiptStorage
     public const MIMES = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'];
     private const CLIENT_EXT = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
 
-    public function __construct(private string $dir) {}
+    public function __construct(private \PDO $pdo) {}
 
     /** @return array{error?:string,mime?:string} vide si aucun fichier envoyé */
     public function validate(?UploadedFileInterface $f): array
@@ -49,32 +49,37 @@ final class ReceiptStorage
         return ['mime' => $mime];
     }
 
-    /** @return string nom de stockage (à enregistrer en base) */
+    /** @return string nom de stockage (à enregistrer dans expenses.receipt_path) */
     public function store(UploadedFileInterface $f, string $mime): string
     {
-        if (!is_dir($this->dir) && !mkdir($this->dir, 0750, true) && !is_dir($this->dir)) {
-            throw new \RuntimeException('Dossier des justificatifs inaccessible.');
+        $stream = $f->getStream();
+        $stream->rewind();
+        $data = $stream->getContents();
+        if ($data === '' || strlen($data) > self::MAX_BYTES) {
+            throw new \RuntimeException('Justificatif invalide.');
         }
         $name = bin2hex(random_bytes(16)) . '.' . self::MIMES[$mime];
-        $f->moveTo($this->dir . DIRECTORY_SEPARATOR . $name);
-        @chmod($this->dir . DIRECTORY_SEPARATOR . $name, 0640);
+        $this->pdo->prepare('INSERT INTO receipt_files (name, content) VALUES (:n, :c)')
+            ->execute(['n' => $name, 'c' => $data]);
         return $name;
     }
 
-    /** Chemin complet si le nom est un nom de stockage valide et que le fichier existe (anti path traversal). */
-    public function path(string $name): ?string
+    /** Contenu si le nom est un nom de stockage valide et existe, sinon null. */
+    public function read(string $name): ?string
     {
         if (!preg_match('/^[a-f0-9]{32}\.(pdf|jpg|png)$/', $name)) {
             return null;
         }
-        $p = $this->dir . DIRECTORY_SEPARATOR . $name;
-        return is_file($p) ? $p : null;
+        $s = $this->pdo->prepare('SELECT content FROM receipt_files WHERE name = :n');
+        $s->execute(['n' => $name]);
+        $c = $s->fetchColumn();
+        return $c === false ? null : (string)$c;
     }
 
     public function delete(?string $name): void
     {
-        if ($name && ($p = $this->path($name))) {
-            @unlink($p);
+        if ($name && preg_match('/^[a-f0-9]{32}\.(pdf|jpg|png)$/', $name)) {
+            $this->pdo->prepare('DELETE FROM receipt_files WHERE name = :n')->execute(['n' => $name]);
         }
     }
 }

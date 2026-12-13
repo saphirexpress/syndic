@@ -31,6 +31,7 @@ $cleanup = function () use ($pdo, $admin, $scratch, $tmp) {
     $pdo->exec("DELETE FROM payments WHERE created_by IN $a");
     $pdo->exec("DELETE FROM contributions WHERE apartment_id IN (SELECT id FROM apartments WHERE apartment_number LIKE 'TB-%')");
     $pdo->exec("DELETE FROM expenses WHERE created_by IN $a");
+    $pdo->exec("DELETE FROM receipt_files WHERE name = '" . str_repeat('a', 32) . ".pdf'");
     $pdo->exec("DELETE FROM audit_logs WHERE user_id IN $a");
     $pdo->exec("DELETE FROM users WHERE email LIKE 'tb-%@example.test'");
     $pdo->exec("DELETE FROM apartments WHERE apartment_number LIKE 'TB-%'");
@@ -52,11 +53,15 @@ $adminId = (int)$pdo->lastInsertId();
 $pdo->exec("INSERT INTO contributions (apartment_id, period_month, period_year, amount) VALUES ($aid, 4, 2015, 100), ($aid, 5, 2015, 100)");
 $cid = (int)$pdo->query("SELECT id FROM contributions WHERE apartment_id=$aid AND period_month=4")->fetchColumn();
 $payments = new PaymentService($pdo, new PaymentRepository($pdo), new ContributionRepository($pdo), new TransactionRepository($pdo), new ApartmentRepository($pdo), new AuditLogRepository($pdo));
-$expenses = new ExpenseService($pdo, new ExpenseRepository($pdo), new ExpenseCategoryRepository($pdo), new TransactionRepository($pdo), new AuditLogRepository($pdo), new ReceiptStorage($rcpt));
+$expenses = new ExpenseService($pdo, new ExpenseRepository($pdo), new ExpenseCategoryRepository($pdo), new TransactionRepository($pdo), new AuditLogRepository($pdo), new ReceiptStorage($pdo));
 $r = $payments->record(['apartment_id' => $aid, 'payment_date' => '2015-04-10', 'amount' => '60', 'payment_method' => 'cash', 'alloc' => [$cid => '60'], 'notes' => $nasty], $adminId);
 $cat = (int)$pdo->query("SELECT id FROM expense_categories WHERE is_active=1 LIMIT 1")->fetchColumn();
 $expenses->create(['category_id' => $cat, 'label' => 'TB-' . $nasty, 'description' => $nasty, 'purchased_by' => null, 'amount' => '12.34', 'expense_date' => '2015-04-12'], null, null, true, $adminId);
-file_put_contents("$rcpt/" . str_repeat('a', 32) . '.pdf', "%PDF-1.4 justificatif de test\n");
+// Justificatif binaire piège (octets nuls, guillemets, 0xFF, séquences UTF-8 invalides) stocké en base
+$blob = "%PDF-1.4\0\x01\xFF\xFE'\"\\\n-- @@\n" . random_bytes(300000);
+$blobName = str_repeat('a', 32) . '.pdf';
+$pdo->prepare('DELETE FROM receipt_files WHERE name = ?')->execute([$blobName]);
+$pdo->prepare('INSERT INTO receipt_files (name, content) VALUES (?, ?)')->execute([$blobName, $blob]);
 
 $php = PHP_BINARY;
 $run = function (string $cmd, array $env = []) use ($root) {
@@ -73,11 +78,8 @@ $file = $dumps[0] ?? '';
 t('sauvegarde : fichier .sql.gz et empreinte .sha256 créés', $file !== '' && is_file($file) && is_file($file . '.sha256'));
 t('sauvegarde : fichiers en 0600 (lecture réservée au propriétaire)', (fileperms($file) & 0777) === 0600 && (fileperms($file . '.sha256') & 0777) === 0600 && (fileperms("$tmp/b") & 0777) === 0700);
 t('sauvegarde : empreinte SHA-256 correcte', str_starts_with(trim((string)file_get_contents($file . '.sha256')), hash_file('sha256', $file)));
-$tar = glob("$tmp/b/receipts-*.tar*") ?: [];
-t('sauvegarde : archive des justificatifs créée et contenant le fichier', $tar !== [] && (function () use ($tar) {
-    $p = new PharData($tar[0]); foreach (new RecursiveIteratorIterator($p) as $f) if (str_ends_with((string)$f, str_repeat('a', 32) . '.pdf')) return true; return false; })());
 $sql = App\Database\DumpRestorer::read($file);
-t('sauvegarde : en-tête avec le nombre de lignes de chaque table', str_contains($sql, '-- rows:payments=') && str_contains($sql, '-- rows:transactions=') && str_contains($sql, '-- tables: 13'));
+t('sauvegarde : en-tête avec le nombre de lignes de chaque table', str_contains($sql, '-- rows:payments=') && str_contains($sql, '-- rows:transactions=') && str_contains($sql, '-- tables: 14') && str_contains($sql, '-- rows:receipt_files='));
 t('sauvegarde : aucun mot de passe en clair dans le fichier (hachés uniquement)', !str_contains($sql, 'Test-Passw0rd-123') && str_contains($sql, '$2y$'));
 
 // --- Restauration dans la base jetable ---
@@ -87,7 +89,9 @@ t('restauration : base vide → succès', $rs['code'] === 0 && str_contains($rs[
 
 $copy = new PDO("mysql:host={$cfg['host']};port={$cfg['port']};dbname=$scratch;charset=utf8mb4", $cfg['username'], $cfg['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
-t('restauration : les 13 tables sont présentes', count($tables) === 13 && count($copy->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN)) === 13);
+t('restauration : les 14 tables sont présentes', count($tables) === 14 && count($copy->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN)) === 14);
+$st = $copy->prepare('SELECT content FROM receipt_files WHERE name = ?'); $st->execute([$blobName]);
+t('restauration : justificatif binaire (300 Ko, octets nuls/0xFF) identique à l\'octet près', $st->fetchColumn() === $blob);
 $diff = [];
 foreach ($tables as $tb) {
     $a = $pdo->query("CHECKSUM TABLE `$tb`")->fetch()['Checksum']; $b = $copy->query("CHECKSUM TABLE `$tb`")->fetch()['Checksum'];
@@ -143,7 +147,7 @@ $pub = $run("$php bin/backup.php --out=" . escapeshellarg($root . '/public/bk-te
 $leftover = glob($root . '/public/bk-test/*') ?: [];
 t('sécurité : sauvegarde dans public/ refusée, aucun fichier écrit', $pub['code'] === 1 && str_contains($pub['out'], 'public/') && $leftover === [], $pub['out']);
 @rmdir($root . '/public/bk-test');
-for ($i = 0; $i < 4; $i++) { sleep(1); $run("$php bin/backup.php --out=" . escapeshellarg("$tmp/b") . ' --keep=3 --no-receipts', ['RECEIPTS_DIR' => $rcpt]); }
+for ($i = 0; $i < 4; $i++) { sleep(1); $run("$php bin/backup.php --out=" . escapeshellarg("$tmp/b") . ' --keep=3'); }
 $left = array_values(array_filter(glob("$tmp/b/syndic-*.sql.gz") ?: [], fn($f) => !str_ends_with($f, '.sha256')));
 t('rotation : seules les 3 sauvegardes les plus récentes sont conservées (avec leurs .sha256)', count($left) === 3 && count(glob("$tmp/b/syndic-*.sha256") ?: []) === 3, (string)count($left));
 t('rotation : la plus ancienne (avec archive justificatifs) a été supprimée', !in_array($file, $left, true) && !is_file($file . '.sha256') && (glob("$tmp/b/receipts-*.tar*") ?: []) === []);

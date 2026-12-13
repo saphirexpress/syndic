@@ -39,18 +39,11 @@ $devOnly($db['username'] !== 'root', 'la base n\'est pas utilisée avec le compt
 
 // --- Dossiers ---
 $public = realpath($root . '/public');
-foreach (['cache' => $cfg['paths']['cache'], 'receipts' => $cfg['paths']['receipts']] as $name => $dir) {
+foreach (['cache' => $cfg['paths']['cache']] as $name => $dir) {
     if (!is_dir($dir)) { @mkdir($dir, 0750, true); }
     $must(is_dir($dir) && is_writable($dir), "dossier $name inscriptible ($dir)", "dossier $name absent ou non inscriptible : $dir");
 }
-$rec = realpath($cfg['paths']['receipts']) ?: $cfg['paths']['receipts'];
-$must($public === false || !str_starts_with($rec . DIRECTORY_SEPARATOR, $public . DIRECTORY_SEPARATOR), 'justificatifs hors de public/', 'RECEIPTS_DIR est dans public/ : les justificatifs seraient téléchargeables');
-if (str_starts_with($rec . DIRECTORY_SEPARATOR, realpath($root) . DIRECTORY_SEPARATOR)) {
-    $prod ? $warn("justificatifs dans le dossier de l'application ($rec) : un redéploiement peut les effacer. Utiliser RECEIPTS_DIR vers un volume persistant et vérifier qu'il l'est.")
-          : $ok('justificatifs dans storage/ (local)');
-} else {
-    $ok("justificatifs hors du dossier de déploiement ($rec)");
-}
+$ok('justificatifs stockés en base (table receipt_files) : aucun dossier à protéger ni à rendre persistant');
 foreach (['.env', 'composer.json'] as $sensitive) {
     $url = rtrim((string)getenv('APP_URL'), '/');
     if ($url !== '' && ($h = @get_headers("$url/$sensitive")) && str_contains($h[0], '200')) $fail("/$sensitive accessible publiquement !");

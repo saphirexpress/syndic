@@ -18,6 +18,7 @@ final class DumpWriter
 {
     public const SEP = "\n-- @@\n";
     private const BATCH = 200;
+    private const MAX_BATCH_BYTES = 1_000_000;   // une ligne = un justificatif peut peser ~10 Mo en hexadécimal
 
     public function __construct(private PDO $pdo, private string $database) {}
 
@@ -49,14 +50,25 @@ final class DumpWriter
                 $create = $pdo->query('SHOW CREATE TABLE ' . $this->id($t))->fetch(PDO::FETCH_NUM)[1];
                 $sink('DROP TABLE IF EXISTS ' . $this->id($t) . self::SEP . $create . self::SEP);
 
-                $cols = null; $buf = [];
+                // Colonnes binaires (BLOB, BINARY…) : écrites en hexadécimal (0x…), jamais via quote().
+                $bin = [];
+                foreach ($pdo->query('SHOW COLUMNS FROM ' . $this->id($t))->fetchAll(PDO::FETCH_NUM) as $i => $c) {
+                    $bin[$i] = (bool)preg_match('/blob|binary/i', (string)$c[1]);
+                }
+                $cols = null; $buf = []; $bytes = 0;
                 $stmt = $pdo->query('SELECT * FROM ' . $this->id($t));
                 while (($row = $stmt->fetch(PDO::FETCH_NUM)) !== false) {
                     $cols ??= implode(', ', array_map(fn($i) => $this->id($stmt->getColumnMeta($i)['name']), array_keys($row)));
-                    $buf[] = '(' . implode(', ', array_map(fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), $row)) . ')';
-                    if (count($buf) >= self::BATCH) {
+                    $vals = [];
+                    foreach ($row as $i => $v) {
+                        $vals[] = $v === null ? 'NULL' : (($bin[$i] ?? false) ? ($v === '' ? "''" : '0x' . bin2hex((string)$v)) : $pdo->quote((string)$v));
+                    }
+                    $line = '(' . implode(', ', $vals) . ')';
+                    $buf[] = $line;
+                    $bytes += strlen($line);
+                    if (count($buf) >= self::BATCH || $bytes >= self::MAX_BATCH_BYTES) {
                         $sink('INSERT INTO ' . $this->id($t) . " ($cols) VALUES\n" . implode(",\n", $buf) . self::SEP);
-                        $buf = [];
+                        $buf = []; $bytes = 0;
                     }
                 }
                 $stmt->closeCursor();

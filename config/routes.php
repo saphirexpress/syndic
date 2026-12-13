@@ -77,6 +77,9 @@ return static function (App $app, array $s, array $config): void {
         $g->get('/{id:[0-9]+}', [$c['cash'], 'show']);
     })->add($m['admin'])->add($m['auth']);
 
+    // Sauvegarde téléchargeable (admin, POST + CSRF, journalisée)
+    $app->post('/backup/download', [$c['backup'], 'download'])->add($m['admin'])->add($m['auth']);
+
     // Rapports d'ensemble : administrateur uniquement (ils détaillent les cotisations de chaque appartement)
     $app->group('/reports', function (RouteCollectorProxy $g) use ($c) {
         $g->get('/monthly', [$c['report'], 'monthly']);

@@ -10,8 +10,7 @@ use App\Services\ExpenseService;
 use App\Support\ReceiptStorage;
 
 $pw  = 'Test-Passw0rd-123';
-$dir = $ctx['config']['paths']['receipts'];
-$storage = new ReceiptStorage($dir);
+$storage = new ReceiptStorage($pdo);
 
 $cleanup = function () use ($pdo, $storage) {
     $ids = "(SELECT id FROM expenses WHERE label LIKE 'T6-%')";
@@ -55,7 +54,7 @@ if (!$fixedCat || !$varCat) { fwrite(STDERR, "Lancer bin/seed.php (catégories r
 $admin = new Client(); $admin->login('t6-admin@example.test', $pw);
 $res   = new Client(); $res->login('t6-res@example.test', $pw);
 $today = date('Y-m-d');
-$nFiles = fn() => count(glob($dir . '/*') ?: []);
+$nFiles = fn() => (int)$pdo->query('SELECT COUNT(*) FROM receipt_files')->fetchColumn();
 $eid   = fn(string $label) => (int)$pdo->query('SELECT id FROM expenses WHERE label = ' . $pdo->quote($label))->fetchColumn();
 $row   = fn(int $id) => $pdo->query("SELECT * FROM expenses WHERE id=$id")->fetch();
 $txs   = fn(int $id) => $pdo->query("SELECT transaction_type t, amount a, transaction_date d FROM transactions WHERE source_type='expense' AND source_id=$id")->fetchAll();
@@ -112,8 +111,8 @@ $x = $row($id1);
 t('dépense : statut paid, paid_at = date, montant 80.00', $x['status'] === 'paid' && $x['paid_at'] === $today && $x['amount'] === '80.00');
 t('caisse : une sortie "expense" de 80,00 (seule la dépense payée alimente la caisse)', $txs($id1) === [['t' => 'expense', 'a' => '80.00', 'd' => $today]]);
 t('justificatif : renommé en 32 hex + ext (nom d\'origine jamais utilisé)', preg_match('/^[a-f0-9]{32}\.png$/', (string)$x['receipt_path']) === 1);
-$full = $storage->path((string)$x['receipt_path']);
-t('justificatif : stocké hors du dossier public', $full !== null && !str_contains(str_replace('\\', '/', $full), '/public/') && is_file($full));
+$full = $storage->read((string)$x['receipt_path']);
+t('justificatif : stocké en base (contenu identique, aucun fichier sur disque)', $full === $png && !is_file(dirname(__DIR__) . '/storage/receipts/' . $x['receipt_path']));
 t('justificatif : aucune copie accessible via le web', (new Client())->get('/storage/receipts/' . $x['receipt_path'])['code'] !== 200 && (new Client())->get('/' . $x['receipt_path'])['code'] !== 200);
 $r = $admin->get("/expenses/$id1/receipt");
 t('justificatif : téléchargement admin (200, image/png, contenu identique)', $r['code'] === 200 && stripos($r['headers'], 'Content-Type: image/png') !== false && $r['body'] === $png);
@@ -137,7 +136,7 @@ t('résident : filtre status=pending ignoré', !str_contains($res->get('/expense
 $r = $save($admin, ['label' => 'T6-Attente', 'amount' => '60'] + $std, $up('ok.jpg', 'image/jpeg'), "/expenses/$id2/edit", "/expenses/$id2");
 $x = $row($id2);
 t('modification : montant mis à jour', $r['code'] === 302 && $x['amount'] === '60.00');
-t('modification : justificatif remplacé, ancien fichier supprimé', $x['receipt_path'] !== $old && str_ends_with($x['receipt_path'], '.jpg') && $storage->path($old) === null && $storage->path($x['receipt_path']) !== null);
+t('modification : justificatif remplacé, ancien fichier supprimé', $x['receipt_path'] !== $old && str_ends_with($x['receipt_path'], '.jpg') && $storage->read($old) === null && $storage->read($x['receipt_path']) !== null);
 $admin->req('POST', "/expenses/$id1", ['_csrf' => $admin->csrf("/expenses/$id2/edit"), 'label' => 'T6-Détergent', 'amount' => '1'] + $std);
 t('dépense payée : modification refusée (immuable)', $row($id1)['amount'] === '80.00');
 t('dépense payée : formulaire d\'édition redirige', $admin->get("/expenses/$id1/edit")['code'] === 302);

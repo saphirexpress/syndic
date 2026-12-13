@@ -46,7 +46,7 @@ $pdo->exec("INSERT INTO contributions (apartment_id, period_month, period_year, 
 $cid = fn(int $a, int $m) => (int)$pdo->query("SELECT id FROM contributions WHERE apartment_id=$a AND period_year=2017 AND period_month=$m")->fetchColumn();
 
 $payments = new PaymentService($pdo, new PaymentRepository($pdo), new ContributionRepository($pdo), new TransactionRepository($pdo), new ApartmentRepository($pdo), new AuditLogRepository($pdo));
-$storage  = new ReceiptStorage($ctx['config']['paths']['receipts']);
+$storage  = new ReceiptStorage($pdo);
 $expenses = new ExpenseService($pdo, new ExpenseRepository($pdo), new ExpenseCategoryRepository($pdo), new TransactionRepository($pdo), new AuditLogRepository($pdo), $storage);
 $fixedCat = (int)$pdo->query("SELECT id FROM expense_categories WHERE type='fixed' AND is_active=1 ORDER BY id LIMIT 1")->fetchColumn();
 $varCat   = (int)$pdo->query("SELECT id FROM expense_categories WHERE type='variable' AND is_active=1 ORDER BY id LIMIT 1")->fetchColumn();

@@ -37,6 +37,16 @@
             <div class="card-footer bg-transparent"><button class="btn btn-primary btn-sm">Afficher</button></div>
         </form>
     </div>
+    <div class="col-md-6 col-lg-4">
+        <form class="card h-100" method="post" action="/backup/download">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <div class="card-body">
+                <h2 class="h6">Sauvegarde complète</h2>
+                <p class="small text-muted">Télécharge toute la base (cotisations, paiements, caisse, justificatifs) en un fichier .sql.gz. À conserver hors de l'hébergeur, dans un endroit privé.</p>
+            </div>
+            <div class="card-footer bg-transparent"><button class="btn btn-outline-primary btn-sm">Télécharger une sauvegarde</button></div>
+        </form>
+    </div>
 {% endif %}
 {% if is_admin or own_apartment %}
     <div class="col-md-6 col-lg-4">
