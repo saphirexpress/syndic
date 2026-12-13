@@ -21,4 +21,8 @@ RUN composer install --no-interaction --prefer-dist \
     && chown -R www-data:www-data storage \
     && chmod -R 775 storage
 
+COPY docker/entrypoint.sh /usr/local/bin/syndic-entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/syndic-entrypoint && chmod +x /usr/local/bin/syndic-entrypoint
+
 EXPOSE 80
+CMD ["syndic-entrypoint"]
